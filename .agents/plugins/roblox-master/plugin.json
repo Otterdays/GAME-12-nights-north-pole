@@ -1,0 +1,12 @@
+{
+  "name": "roblox-master",
+  "displayName": "Roblox Master",
+  "version": "1.1.0",
+  "description": "Senior Roblox game engineering bundle: strict Luau, vertical-slice architecture, server-authoritative anti-exploit networking, ProfileStore persistence, code-first reactive UI, VIBE PASS creative direction, Studio MCP loops, and Rojo/Lune testing.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Design a vertical-slice PRD and Rojo folder layout for my Roblox game idea",
+    "VIBE PASS — audit my game's gameplay feel, visuals, lighting, theme, asset quality, and juice",
+    "Audit my Luau server/client scripts for exploits, deprecated APIs, and memory leaks"
+  ]
+}

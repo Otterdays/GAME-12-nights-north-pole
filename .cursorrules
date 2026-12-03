@@ -1,0 +1,16 @@
+# Cursor Rules — 12 Nights at the North Pole
+
+Read `AGENTS.md` first before making any code, art, or design change.
+Consult the Studio Bible in `docs/`:
+- `docs/01-STORY-AND-WORLD-BIBLE.md` (story, tone, anti-goals, enemies)
+- `docs/02-ART-AUDIO-AND-VIBE-BIBLE.md` (60/30/10 palette, lighting, asset standards, audio, UI)
+- `docs/03-ARCHITECTURE-AND-CODEBASE.md` (file map, strict Luau & security invariants)
+- `docs/04-MONETIZATION-AND-RETENTION.md` (retention loops, ethical Robux catalog, ProcessReceipt rules)
+- `docs/05-ROADMAP-AND-SPECS.md` (executable Slice 2-4 specs)
+
+Core rules:
+- `--!strict` Luau only; zero deprecated Roblox APIs (`wait`, `spawn`, `delay`, `BodyVelocity`, `Ray.new`, `Region3`, 2-arg `Instance.new`).
+- Server-authoritative zero-trust networking; put pure game math in `src/shared/` with Lune unit tests in `scripts/test.luau`.
+- Never cast `require(...)` arguments with `:: ModuleScript` (breaks `luau-lsp`).
+- On the trigger word `VIBE PASS`, run the 6-pillar review in `.agents/plugins/roblox-master/skills/roblox-vibe-pass/SKILL.md`.
+- Always run `./scripts/check.sh` (0 errors, 0 warnings, all Lune tests passing) and `rojo build -o 12-nights-north-pole.rbxl` before finishing.

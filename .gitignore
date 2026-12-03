@@ -1,0 +1,27 @@
+# Generated build & analysis artifacts
+sourcemap.json
+globalTypes.d.luau
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+*.rbxl.lock
+*.lock
+preview/
+
+# Package manager folders
+Packages/
+ServerPackages/
+roblox_packages/
+lune_packages/
+.pesde/
+
+# Python / render caches
+__pycache__/
+*.py[cod]
+
+# OS / editor / temporary files
+.DS_Store
+Thumbs.db
+*.tmp
+*.log

@@ -1,0 +1,10 @@
+# Toolchain pinned via Rokit (https://github.com/rojo-rbx/rokit)
+# Install all tools with: rokit install
+
+[tools]
+rojo = "rojo-rbx/rojo@7.7.1"
+selene = "Kampfkarren/selene@0.32.0"
+stylua = "JohnnyMorganz/stylua@2.6.0"
+lune = "lune-org/lune@0.11.1"
+luau-lsp = "JohnnyMorganz/luau-lsp@1.68.1"
+wally = "UpliftGames/wally@0.3.2"
