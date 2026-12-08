@@ -211,7 +211,11 @@ end
 function AudioController.ApplySync(payload: Types.SyncPayload)
 	local phase = payload.World.Phase
 	if phase == "Night" then
-		setMood(0.62, 1.12, true)
+		if payload.World.NightNumber >= payload.World.MaxNights then
+			setMood(0.78, 1.22, true)
+		else
+			setMood(0.62, 1.12, true)
+		end
 	elseif phase == "Day" then
 		setMood(0.32, 0.98, false)
 	else
@@ -223,13 +227,13 @@ function AudioController.HandleVfxCue(cue: Types.VfxCueKind, position: Vector3?)
 	local ids = Config.Audio.Ids
 	if cue == "LootCollected" then
 		playOneShot(ids.LootChime, sfxGroup, 0.72, 0.06, position)
-	elseif cue == "HearthFed" then
+	elseif cue == "HearthFed" or cue == "PlayerRevived" then
 		playOneShot(ids.HearthWhoosh, sfxGroup, 0.8, 0.05, position)
 	elseif cue == "ScoutReady" then
 		playOneShot(ids.BellToll, sfxGroup, 0.85, 0.03, position)
 	elseif cue == "StalkerWarn" then
 		playOneShot(ids.StalkerChime, sfxGroup, 0.75, 0.04, nil)
-	elseif cue == "StalkerRepel" then
+	elseif cue == "StalkerRepel" or cue == "WispBanished" then
 		playOneShot(ids.StalkerRepelHiss, sfxGroup, 0.78, 0.05, position)
 	elseif cue == "PlayerDowned" or cue == "Defeat" then
 		playOneShot(ids.FrostShatter, sfxGroup, 0.85, 0.05, nil)

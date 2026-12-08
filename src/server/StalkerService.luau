@@ -12,6 +12,7 @@ export type StalkerCallbacks = {
 	GetNightNumber: () -> number,
 	GetHearthFire: () -> number,
 	IsPlayerDowned: (player: Player) -> boolean,
+	CanTargetPlayer: ((player: Player) -> boolean)?,
 	OnPlayerStruck: (player: Player) -> (),
 	OnWarnPlayer: (player: Player) -> (),
 	OnRepelled: () -> (),
@@ -125,6 +126,61 @@ local function buildStalkerModel(parent: Instance): (Model, BasePart)
 		COAT_DARK,
 		Enum.Material.Fabric
 	)
+	-- Tattered crimson ceremonial coat tails flaring behind the legs (unmistakable 3/4 silhouette)
+	for _, xSide in { -0.78, 0.78 } do
+		addStalkerWedge(
+			model,
+			root,
+			"CoatTailMain",
+			Vector3.new(1.18, 2.45, 0.78),
+			CFrame.new(xSide, -2.25, 0.96) * CFrame.Angles(math.rad(-14), 0, math.rad(xSide * -6)),
+			COAT_RED,
+			Enum.Material.Fabric
+		)
+		addStalkerPart(
+			model,
+			root,
+			"CoatTailHem",
+			Vector3.new(1.22, 0.16, 0.24),
+			CFrame.new(xSide, -3.32, 1.24) * CFrame.Angles(math.rad(-14), 0, math.rad(xSide * -6)),
+			BRASS,
+			Enum.Material.Metal
+		)
+	end
+	-- Tarnished brass clockwork winding key protruding from the Nutcracker's back
+	addStalkerPart(
+		model,
+		root,
+		"ClockworkStem",
+		Vector3.new(0.28, 0.28, 1.45),
+		CFrame.new(0, 0.55, 1.38),
+		BRASS,
+		Enum.Material.Metal
+	)
+	for _, ySign in { -0.62, 0.62 } do
+		addStalkerPart(
+			model,
+			root,
+			"ClockworkKeyLoop",
+			Vector3.new(0.24, 0.92, 0.92),
+			CFrame.new(0, 0.55 + ySign, 2.15),
+			BRASS,
+			Enum.Material.Metal,
+			Enum.PartType.Cylinder
+		)
+	end
+	-- Frost-crusted snow dust clinging to the brass epaulettes
+	for _, xSide in { -1, 1 } do
+		addStalkerPart(
+			model,
+			root,
+			"ShoulderFrost",
+			Vector3.new(0.95, 0.18, 1.12),
+			CFrame.new(xSide * 1.72, 1.9, 0.08),
+			Color3.fromRGB(224, 238, 250),
+			Enum.Material.Snow
+		)
+	end
 	addStalkerPart(
 		model,
 		root,
@@ -655,6 +711,9 @@ function StalkerService.Step(dt: number, callbacks: StalkerCallbacks)
 		if callbacks.IsPlayerDowned(player) then
 			continue
 		end
+		if callbacks.CanTargetPlayer and not callbacks.CanTargetPlayer(player) then
+			continue
+		end
 		local character = player.Character
 		local hrp = if character then character:FindFirstChild("HumanoidRootPart") else nil
 		if not hrp or not hrp:IsA("BasePart") then
@@ -758,12 +817,12 @@ function StalkerService.Step(dt: number, callbacks: StalkerCallbacks)
 		lookTarget = desiredPos + Vector3.new(0, 0, -1)
 	end
 
-	-- Eerie wooden clockwork march: rhythmic stride bob + stiff side-to-side lean
+	-- Eerie wooden clockwork march: rhythmic stride bob + predatory forward hunch
 	local hunting = nearestTarget ~= nil
 	marchPhase += dt * (if hunting then 9.5 else 4.8)
 	local strideBob = math.abs(math.sin(marchPhase)) * (if hunting then 0.42 else 0.18)
 	local swayRoll = math.sin(marchPhase) * math.rad(if hunting then 6.5 else 3.0)
-	local forwardLean = math.rad(if hunting then -7 else -2)
+	local forwardLean = math.rad(if hunting then -10 else -5)
 	local baseCFrame =
 		CFrame.lookAt(Vector3.new(desiredPos.X, 4.5 + strideBob, desiredPos.Z), lookTarget)
 	moveStalkerTo(baseCFrame * CFrame.Angles(forwardLean, 0, swayRoll))

@@ -21,6 +21,7 @@ local HubHudController = {}
 
 local screenGui: ScreenGui? = nil
 local titleGroup: CanvasGroup? = nil
+local titleScale: UIScale? = nil
 local bellsLabel: TextLabel? = nil
 local bellsScale: UIScale? = nil
 local bestLabel: TextLabel? = nil
@@ -73,7 +74,7 @@ function HubHudController.Init()
 		Name = "Title",
 		Parent = group,
 		Position = UDim2.fromScale(0, 0),
-		Size = UDim2.fromScale(1, 0.62),
+		Size = UDim2.fromScale(1, 0.54),
 		Text = "WORKSHOP SQUARE",
 		Font = Enum.Font.GothamBlack,
 		Color = Theme.Gold,
@@ -82,22 +83,36 @@ function HubHudController.Init()
 	})
 	local titleStroke = Instance.new("UIStroke")
 	titleStroke.Color = Theme.Night
-	titleStroke.Thickness = 2
+	titleStroke.Thickness = 2.2
 	titleStroke.Parent = title
+	-- Subtle golden folklore divider rule between title and subtitle
+	local divider = Instance.new("Frame")
+	divider.Name = "Divider"
+	divider.AnchorPoint = Vector2.new(0.5, 0.5)
+	divider.Position = UDim2.fromScale(0.5, 0.58)
+	divider.Size = UDim2.new(0.42, 0, 0, 2)
+	divider.BackgroundColor3 = Theme.Gold
+	divider.BackgroundTransparency = 0.25
+	divider.BorderSizePixel = 0
+	divider.Parent = group
 	local subtitle = UiKit.Label({
 		Name = "Subtitle",
 		Parent = group,
-		Position = UDim2.fromScale(0, 0.64),
+		Position = UDim2.fromScale(0, 0.65),
 		Size = UDim2.fromScale(1, 0.32),
-		Text = "Step onto a Sled Dock to set out for the Outpost",
+		Text = "THE LAST FIRE AT THE NORTH POLE  •  BOARD A SLED DOCK TO SET OUT",
 		Font = Enum.Font.GothamMedium,
-		MinSize = 12,
-		MaxSize = 20,
+		MinSize = 11,
+		MaxSize = 18,
 	})
 	local subStroke = Instance.new("UIStroke")
 	subStroke.Color = Theme.Night
 	subStroke.Thickness = 1.4
 	subStroke.Parent = subtitle
+	local tScale = Instance.new("UIScale")
+	tScale.Scale = 1
+	tScale.Parent = group
+	titleScale = tScale
 	group.Parent = gui
 	titleGroup = group
 
@@ -216,13 +231,17 @@ function HubHudController.SetVisible(visible: boolean)
 		departFade.BackgroundTransparency = 1
 	end
 	if visible and not wasVisible and titleGroup then
-		-- Arrival title: fade in, hold, fade out
+		-- Cinematic arrival title: gentle scale-in + fade, hold, fade out
 		titleToken += 1
 		local token = titleToken
 		local group = titleGroup
 		group.GroupTransparency = 1
-		fade(group, { GroupTransparency = 0 }, 0.8)
-		task.delay(5, function()
+		if titleScale then
+			titleScale.Scale = 0.94
+			fade(titleScale, { Scale = 1 }, 1.1)
+		end
+		fade(group, { GroupTransparency = 0 }, 0.9)
+		task.delay(5.2, function()
 			if token == titleToken then
 				fade(group, { GroupTransparency = 1 }, 1.2)
 			end

@@ -73,6 +73,30 @@ local function refreshHubLantern(player: Player)
 	end
 end
 
+local function refreshNightDial()
+	if not hub then
+		return
+	end
+	local highestNight = 1 -- Night 1 always glows as the First Spark welcoming new scouts
+	for _, player in Players:GetPlayers() do
+		if isInSquare(player) then
+			local data = DataService.GetData(player)
+			if data and data.BestNight > highestNight then
+				highestNight = data.BestNight
+			end
+		end
+	end
+	highestNight = math.clamp(highestNight, 1, Config.MaxNights)
+	for _, node in hub.NightDialNodes do
+		local lit = node.Index <= highestNight
+		node.Lens.Color = if lit then Color3.fromRGB(255, 212, 108) else Color3.fromRGB(48, 66, 94)
+		node.Lens.Material = if lit then Enum.Material.Neon else Enum.Material.Glass
+		node.Lens.Transparency = if lit then 0 else 0.35
+		node.Light.Enabled = lit
+		node.Light.Brightness = if lit then 0.75 else 0
+	end
+end
+
 local function onPlayerAdded(player: Player)
 	local list: { RBXScriptConnection } = {}
 	connections[player] = list
@@ -92,6 +116,7 @@ local function onPlayerAdded(player: Player)
 			remotes.ContextSync:FireClient(player, "Hub")
 		end
 	end
+	refreshNightDial()
 end
 
 local function onPlayerRemoving(player: Player)
@@ -102,6 +127,7 @@ local function onPlayerRemoving(player: Player)
 			conn:Disconnect()
 		end
 	end
+	task.defer(refreshNightDial)
 end
 
 local function refreshLeaderboard()
@@ -169,7 +195,46 @@ function HubService.Start(builtHub: HubBuilder.BuiltHub, hubOptions: HubOptions)
 
 	DataService.OnChanged(function(player: Player)
 		refreshHubLantern(player)
+		refreshNightDial()
 	end)
+
+	-- Interactive Workshop Square storytelling prompts (rate-limited, distance-checked)
+	local lastInspect: { [Player]: number } = {}
+	for _, entry in builtHub.InspectPrompts do
+		entry.Prompt.Triggered:Connect(function(player: Player)
+			if not isInSquare(player) then
+				return
+			end
+			local character = player.Character
+			local hrp = if character then character:FindFirstChild("HumanoidRootPart") else nil
+			local parentPart = entry.Prompt.Parent
+			if
+				not hrp
+				or not hrp:IsA("BasePart")
+				or not parentPart
+				or not parentPart:IsA("BasePart")
+			then
+				return
+			end
+			if
+				(hrp.Position - parentPart.Position).Magnitude
+				> entry.Prompt.MaxActivationDistance + 4
+			then
+				return
+			end
+			local now = os.clock()
+			if now - (lastInspect[player] or 0) < 1.5 then
+				return
+			end
+			lastInspect[player] = now
+			if remotes then
+				remotes.Toast:FireClient(player, entry.Message)
+				if entry.VfxKind then
+					remotes.VfxCue:FireClient(player, entry.VfxKind, parentPart.Position)
+				end
+			end
+		end)
+	end
 
 	-- Late-wiring clients re-request their initial Square state (rate-limited)
 	local lastReady: { [Player]: number } = {}
@@ -187,6 +252,7 @@ function HubService.Start(builtHub: HubBuilder.BuiltHub, hubOptions: HubOptions)
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		lastReady[player] = nil
+		lastInspect[player] = nil
 	end)
 
 	Players.PlayerAdded:Connect(onPlayerAdded)

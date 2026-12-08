@@ -1,6 +1,6 @@
 # 01 — Story, Lore & World Bible
 
-> **Audience:** Every AI model, game designer, writer, 3D artist, and engineer touching *12 Nights at the North Pole*. Read this before inventing characters, writing UI copy, naming items, or building map landmarks.
+> **Audience:** Every AI model, game designer, writer, 3D artist, and engineer touching *12 Nights At The North Pole*. Read this before inventing characters, writing UI copy, naming items, or building map landmarks.
 
 ---
 

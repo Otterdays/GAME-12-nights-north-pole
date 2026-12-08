@@ -14,6 +14,11 @@ export type WorldSnapshot = {
 	MaxHearthFire: number,
 	StalkerActive: boolean,
 	StalkerDistance: number?,
+	-- Escalation & co-op awareness
+	DownedCount: number,
+	ActiveWisps: number,
+	WispsDraining: number,
+	BeaconCharge: number, -- 0..1 during Night 12 finale & Victory
 	-- Hearthside (Lobby) muster state; ReadyCount/ScoutCount are 0 outside the Lobby phase
 	ReadyCount: number,
 	ScoutCount: number,
@@ -30,6 +35,7 @@ export type PlayerSnapshot = {
 	InSafeZone: boolean,
 	IsDowned: boolean,
 	IsReady: boolean,
+	ZoneName: string,
 }
 
 -- Which space the local player is in: the Workshop Square hub or an Outpost expedition
@@ -108,6 +114,8 @@ export type VfxCueKind =
 	| "StalkerWarn"
 	| "StalkerRepel"
 	| "PlayerDowned"
+	| "PlayerRevived"
+	| "WispBanished"
 	| "NightStarted"
 	| "DayStarted"
 	| "Victory"

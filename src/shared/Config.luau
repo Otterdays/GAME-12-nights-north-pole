@@ -3,7 +3,7 @@
 local Types = require(script.Parent.Types)
 
 local Config = {
-	GameTitle = "12 Nights at the North Pole",
+	GameTitle = "12 Nights At The North Pole",
 	GameVersion = "0.2.0-workshop-square",
 
 	-- Core 12-night progression
@@ -52,10 +52,48 @@ local Config = {
 	StalkerSpawnRadius = 74,
 	StalkerBaseSpeed = 14.5,
 	StalkerSpeedPerNight = 0.55,
-	StalkerAttackDistance = 5.5,
+	StalkerAttackDistance = 5.8,
 	StalkerAttackCooldown = 3.0,
 	StalkerWarmthHit = 45,
 	StalkerWarnDistance = 42,
+	StalkerWindupDistance = 13.5,
+	StalkerWindupDuration = 0.45,
+	StalkerLungeDuration = 0.35,
+	StalkerRecoilDuration = 1.0,
+
+	-- Co-op teammate revive ("Warm Up Friend")
+	ReviveHoldDuration = 2.5,
+	ReviveDistance = 10,
+	ReviveWarmthRestore = 50,
+	ReviveBellReward = 15,
+	ReviveGraceSeconds = 3.5,
+	ReviveCooldown = 1.0,
+
+	-- Dawn survival bonus Bells (rewards pushing deeper even before Night 12)
+	NightBonusBaseBells = 15,
+	NightBonusPerNightBells = 5,
+	VictoryBonusBells = 250,
+
+	-- Concentric Risk-Reward Rings (Story Bible §3)
+	LanternTrailOuterRadius = 45,
+	WhisperingPinesOuterRadius = 88,
+	CoalHollowsOuterRadius = 125,
+	CoalHollowsColdMultiplier = 1.2,
+	WreckageRimColdMultiplier = 1.38,
+
+	-- Night 4+ Frost Wisps (drift toward Hearth to siphon fire unless banished)
+	WispStartNight = 4,
+	WispSpawnRadius = 64,
+	WispDrainRadius = 26,
+	WispMoveSpeed = 7.5,
+	WispDrainPerSec = 0.55,
+	WispBanishHoldDuration = 0.45,
+	WispBanishBellReward = 18,
+	WispBanishFireRestore = 6,
+	WispRespawnSeconds = 18,
+
+	-- Night 12 Sky-Beacon Finale threshold
+	BeaconMinHearthFire = 50,
 
 	-- Workshop Square (hub): every scout spawns here; Sled Docks carry parties out to an Outpost.
 	-- Public servers are hubs; expeditions run in reserved servers of this same place.
@@ -142,7 +180,7 @@ local Config = {
 			Id = "Cinder",
 			DisplayName = "Cinder Orange",
 			Cost = 1200,
-			Color = Color3.fromRGB(255, 128, 56),
+			Color = Color3.fromRGB(255, 148, 38),
 			Order = 4,
 		},
 	} :: { [string]: Types.LanternStyleDefinition },

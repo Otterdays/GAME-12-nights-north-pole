@@ -1,6 +1,6 @@
 # CLAUDE.md — Claude Code Entrypoint
 
-Read and follow [AGENTS.md](./AGENTS.md) first — it is the canonical Senior Director & Principal Engineer brief for **12 Nights at the North Pole**.
+Read and follow [AGENTS.md](./AGENTS.md) first — it is the canonical Senior Director & Principal Engineer brief for **12 Nights At The North Pole**.
 
 Before editing code or designing features, consult the Studio Bible in `docs/`:
 - [docs/01-STORY-AND-WORLD-BIBLE.md](./docs/01-STORY-AND-WORLD-BIBLE.md) — Story, lore, tone, anti-goals, map rings, enemy roster

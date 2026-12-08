@@ -1,5 +1,5 @@
 --!strict
--- Headless Lune unit tests for 12 Nights at the North Pole pure gameplay & security math.
+-- Headless Lune unit tests for 12 Nights At The North Pole pure gameplay & security math.
 -- Run with: lune run scripts/test
 
 local process = require("@lune/process")
@@ -28,7 +28,7 @@ local function expect(condition: boolean, message: string)
 	end
 end
 
-print("Running 12 Nights at the North Pole Lune unit tests...")
+print("Running 12 Nights At The North Pole Lune unit tests...")
 
 test("hearth drain scales upward from Night 1 to Night 12 and drains faster at Night", function()
 	local day1 = SurvivalMath.ComputeHearthDrainRate(1, false, 0.45, 1.15, 0.08)
@@ -244,6 +244,137 @@ test("upgrade perks stay fair: bounded and weaker than paid classes", function()
 	local lantern = UpgradeMath.LanternDrainMultiplier(0.62, 3, 0.04)
 	expect(math.abs(lantern - 0.50) < 1e-9, `lantern tier 3 = 0.50, got {lantern}`)
 	expect(UpgradeMath.LanternRangeMultiplier(3, 0.08) < 1.35, "below Lantern-Bearer's +35%")
+end)
+
+test("concentric risk rings map zone names and scale outer cold drain", function()
+	local z0, m0 = SurvivalMath.GetZoneInfo(12, 24, 45, 88, 125, 1.2, 1.38)
+	local z1, m1 = SurvivalMath.GetZoneInfo(32, 24, 45, 88, 125, 1.2, 1.38)
+	local z2, m2 = SurvivalMath.GetZoneInfo(64, 24, 45, 88, 125, 1.2, 1.38)
+	local z3, m3 = SurvivalMath.GetZoneInfo(105, 24, 45, 88, 125, 1.2, 1.38)
+	local z4, m4 = SurvivalMath.GetZoneInfo(140, 24, 45, 88, 125, 1.2, 1.38)
+	expect(z0 == "OUTPOST CABIN" and m0 == 1, "Ring 0")
+	expect(z1 == "LANTERN TRAIL" and m1 == 1, "Ring 1")
+	expect(z2 == "WHISPERING PINES" and m2 == 1, "Ring 2")
+	expect(z3 == "COAL HOLLOWS" and m3 == 1.2, "Ring 3")
+	expect(z4 == "WRECKAGE RIM" and m4 == 1.38, "Ring 4")
+
+	local inner = SurvivalMath.StepPlayerWarmth({
+		CurrentWarmth = 100,
+		MaxWarmth = 100,
+		DeltaTime = 5,
+		InSafeZone = false,
+		HearthFire = 80,
+		MinHearthForWarmth = 15,
+		IsNight = false,
+		LanternOn = false,
+		RecoveryPerSec = 14,
+		DayDrainPerSec = 1.8,
+		NightDrainPerSec = 4.6,
+		LanternDrainMultiplier = 0.62,
+		ZoneColdMultiplier = m2,
+	})
+	local outer = SurvivalMath.StepPlayerWarmth({
+		CurrentWarmth = 100,
+		MaxWarmth = 100,
+		DeltaTime = 5,
+		InSafeZone = false,
+		HearthFire = 80,
+		MinHearthForWarmth = 15,
+		IsNight = false,
+		LanternOn = false,
+		RecoveryPerSec = 14,
+		DayDrainPerSec = 1.8,
+		NightDrainPerSec = 4.6,
+		LanternDrainMultiplier = 0.62,
+		ZoneColdMultiplier = m4,
+	})
+	expect(outer < inner, "Wreckage Rim must chill faster than Whispering Pines")
+end)
+
+test(
+	"co-op revive validation enforces active phase, living reviver, downed target, and range",
+	function()
+		expect(SurvivalMath.ValidateRevive("Night", false, false, true, 6, 14).Ok, "valid revive")
+		expect(
+			SurvivalMath.ValidateRevive("Lobby", false, false, true, 6, 14).Reason == "InvalidPhase",
+			"lobby rejected"
+		)
+		expect(
+			SurvivalMath.ValidateRevive("Day", true, false, true, 0, 14).Reason == "SelfRevive",
+			"self-revive rejected"
+		)
+		expect(
+			SurvivalMath.ValidateRevive("Night", false, true, true, 4, 14).Reason == "ReviverDowned",
+			"downed reviver rejected"
+		)
+		expect(
+			SurvivalMath.ValidateRevive("Night", false, false, false, 4, 14).Reason
+				== "TargetNotDowned",
+			"healthy target rejected"
+		)
+		expect(
+			SurvivalMath.ValidateRevive("Night", false, false, true, 20, 14).Reason == "TooFar",
+			"out-of-range rejected"
+		)
+		expect(
+			SurvivalMath.ValidateRevive("Night", false, false, true, 0 / 0, 14).Reason == "TooFar",
+			"NaN distance rejected"
+		)
+	end
+)
+
+test("frost wisps escalate from Night 4 and siphon extra Hearth Fire", function()
+	expect(SurvivalMath.ComputeWispCap(1, 4) == 0, "no wisps on Night 1")
+	expect(SurvivalMath.ComputeWispCap(3, 4) == 0, "no wisps on Night 3")
+	expect(SurvivalMath.ComputeWispCap(4, 4) == 1, "1 wisp on Night 4")
+	expect(SurvivalMath.ComputeWispCap(7, 4) == 2, "2 wisps on Night 7")
+	expect(SurvivalMath.ComputeWispCap(12, 4) == 3, "3 wisps cap on Night 12")
+
+	local extra = SurvivalMath.ComputeWispDrain(2, 0.55)
+	expect(math.abs(extra - 1.1) < 1e-9, `expected 1.1 extra drain, got {extra}`)
+	expect(SurvivalMath.ComputeWispDrain(0 / 0, 0.55) == 0, "NaN wisp count ignored")
+
+	local baseFire = SurvivalMath.StepHearthFire({
+		CurrentFire = 80,
+		MaxFire = 100,
+		DeltaTime = 4,
+		NightNumber = 6,
+		IsNight = true,
+		BaseDrainDay = 0.45,
+		BaseDrainNight = 1.15,
+		DrainPerNightScale = 0.08,
+	})
+	local siphonedFire = SurvivalMath.StepHearthFire({
+		CurrentFire = 80,
+		MaxFire = 100,
+		DeltaTime = 4,
+		NightNumber = 6,
+		IsNight = true,
+		BaseDrainDay = 0.45,
+		BaseDrainNight = 1.15,
+		DrainPerNightScale = 0.08,
+		ExtraDrainPerSec = extra,
+	})
+	expect(siphonedFire < baseFire, "siphoning wisps must drain Hearth faster")
+end)
+
+test("dawn survival bonuses scale with night number and Sky-Beacon charges on Night 12", function()
+	expect(SurvivalMath.ComputeNightBonus(1, 15, 5) == 15, "Night 1 bonus = 15")
+	expect(SurvivalMath.ComputeNightBonus(11, 15, 5) == 65, "Night 11 bonus = 65")
+	expect(SurvivalMath.ComputeNightBonus(0 / 0, 15, 5) == 0, "NaN night = 0")
+
+	expect(
+		SurvivalMath.ComputeBeaconCharge("Night", 11, 12, 10, 55, 80, 50) == 0,
+		"dormant before N12"
+	)
+	local half = SurvivalMath.ComputeBeaconCharge("Night", 12, 12, 27.5, 55, 80, 50)
+	expect(math.abs(half - 0.5) < 1e-9, `expected 0.5 charge halfway through N12, got {half}`)
+	local dimmed = SurvivalMath.ComputeBeaconCharge("Night", 12, 12, 27.5, 55, 30, 50)
+	expect(dimmed < half, "low Hearth fire dims Sky-Beacon charge")
+	expect(
+		SurvivalMath.ComputeBeaconCharge("Victory", 12, 12, 5, 8, 80, 50) == 1,
+		"full on Victory"
+	)
 end)
 
 print(`\nSummary: {passed} passed, {failed} failed`)

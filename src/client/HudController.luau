@@ -1,5 +1,5 @@
 --!strict
--- Code-first, mobile-safe Expedition HUD for 12 Nights at the North Pole.
+-- Code-first, mobile-safe Expedition HUD for 12 Nights At The North Pole.
 -- Unified on UiKit: 4-edge frost vignette, subtle hit/warmth flash, Night/Hearth top card,
 -- diegetic Hearth compass when deep in the fog, tweened Warmth/Sack/Bells cluster with pop
 -- juice, touch-friendly Lantern toggle, and Victory/Defeat card with a Regroup button.
@@ -47,6 +47,8 @@ local toastLabel: TextLabel? = nil
 local hitFlash: Frame? = nil
 local compassBadge: Frame? = nil
 local compassLabel: TextLabel? = nil
+local alertBadge: Frame? = nil
+local alertLabel: TextLabel? = nil
 local endBanner: Frame? = nil
 local endTitle: TextLabel? = nil
 local endSubtitle: TextLabel? = nil
@@ -57,6 +59,7 @@ local lastCarryFuel: number? = nil
 local lastBells: number? = nil
 local showCompass = false
 local hearthCritical = false
+local currentZoneName = "OUTPOST CABIN"
 local compassConn: RBXScriptConnection? = nil
 
 local function createBar(
@@ -152,7 +155,7 @@ local function updateCompass()
 	local meters = math.max(1, math.floor(dist * 0.28 + 0.5))
 
 	compassBadge.Visible = true
-	compassLabel.Text = `{arrow}  HEARTH  {meters}m`
+	compassLabel.Text = `{arrow}  HEARTH {meters}m  •  {currentZoneName}`
 	compassLabel.TextColor3 = if hearthCritical then ACCENTS.FireCritical else Theme.Gold
 end
 
@@ -260,12 +263,12 @@ function HudController.Init(onLanternPressed: () -> (), onRestartPressed: (() ->
 	hText.Text = "HEARTH FIRE 85%"
 	topCard.Parent = gui
 
-	-- 2b. Compact Diegetic Hearth Compass tucked below TopCard (only shown outside Safe Zone)
+	-- 2b. Compact Diegetic Hearth Compass + Zone Name tucked below TopCard (only shown outside Safe Zone)
 	local compass = Instance.new("Frame")
 	compass.Name = "HearthCompass"
 	compass.AnchorPoint = Vector2.new(0.5, 0)
 	compass.Position = UDim2.new(0.5, 0, 0, 114)
-	compass.Size = UDim2.fromOffset(156, 28)
+	compass.Size = UDim2.fromOffset(264, 28)
 	compass.Visible = false
 	UiKit.StyleCard(compass, 9)
 	compass.BackgroundTransparency = 0.28
@@ -276,18 +279,41 @@ function HudController.Init(onLanternPressed: () -> (), onRestartPressed: (() ->
 		Size = UDim2.new(1, -16, 1, -4),
 		Text = "▲  HEARTH",
 		Color = Theme.Gold,
-		MinSize = 11,
-		MaxSize = 15,
+		MinSize = 10,
+		MaxSize = 14,
 	})
 	compass.Parent = gui
 	compassBadge = compass
 	compassLabel = compassLbl
 
-	-- 3. Toast Banner below Compass
+	-- 2c. Contextual Threat / Co-op / Sky-Beacon Alert Pill (only visible when urgent)
+	local alert = Instance.new("Frame")
+	alert.Name = "ThreatAlert"
+	alert.AnchorPoint = Vector2.new(0.5, 0)
+	alert.Position = UDim2.new(0.5, 0, 0, 146)
+	alert.Size = UDim2.fromOffset(310, 26)
+	alert.Visible = false
+	UiKit.StyleCard(alert, 9)
+	alert.BackgroundTransparency = 0.2
+	local alertLbl = UiKit.Label({
+		Name = "AlertText",
+		Parent = alert,
+		Position = UDim2.fromOffset(10, 2),
+		Size = UDim2.new(1, -20, 1, -4),
+		Text = "",
+		Color = ACCENTS.NightCrimson,
+		MinSize = 10,
+		MaxSize = 14,
+	})
+	alert.Parent = gui
+	alertBadge = alert
+	alertLabel = alertLbl
+
+	-- 3. Toast Banner below Alert Pill
 	local toast = UiKit.Label({
 		Name = "ToastBanner",
 		Parent = gui,
-		Position = UDim2.new(0.5, 0, 0, 148),
+		Position = UDim2.new(0.5, 0, 0, 178),
 		Size = UDim2.new(0.62, 0, 0, 34),
 		Font = Enum.Font.GothamMedium,
 		Color = Theme.Gold,
@@ -439,14 +465,19 @@ function HudController.SetVisible(visible: boolean)
 		if compassBadge then
 			compassBadge.Visible = false
 		end
+		if alertBadge then
+			alertBadge.Visible = false
+		end
 	end
 end
 
 function HudController.HandleVfxCue(cue: Types.VfxCueKind)
 	if cue == "PlayerDowned" or cue == "Defeat" then
 		flashScreen(ACCENTS.HitCrimson, 0.58, 0.48)
-	elseif cue == "HearthFed" or cue == "StalkerRepel" then
-		flashScreen(ACCENTS.FireAmber, 0.84, 0.42)
+	elseif cue == "HearthFed" or cue == "StalkerRepel" or cue == "PlayerRevived" then
+		flashScreen(ACCENTS.FireAmber, 0.82, 0.44)
+	elseif cue == "WispBanished" then
+		flashScreen(ACCENTS.WarmthIce, 0.82, 0.36)
 	elseif cue == "Victory" then
 		flashScreen(Theme.Gold, 0.72, 0.9)
 	end
@@ -512,8 +543,54 @@ function HudController.ApplySync(payload: Types.SyncPayload)
 	local fireRatio =
 		math.clamp(worldState.HearthFire / math.max(1, worldState.MaxHearthFire), 0, 1)
 	hearthCritical = fireRatio < 0.25
+	currentZoneName = playerState.ZoneName
 	showCompass = (worldState.Phase == "Day" or worldState.Phase == "Night")
 		and not playerState.InSafeZone
+
+	if alertBadge and alertLabel then
+		local stalkerDist = worldState.StalkerDistance
+		local stalkerNear = worldState.StalkerActive
+			and stalkerDist ~= nil
+			and stalkerDist < 34
+			and not playerState.InSafeZone
+		if worldState.Phase == "Day" or worldState.Phase == "Night" then
+			if playerState.IsDowned then
+				alertBadge.Visible = true
+				alertLabel.Text = "FROZEN — CRAWL TO HEARTH OR WAIT FOR A FRIEND"
+				alertLabel.TextColor3 = ACCENTS.WarmthIce
+			elseif stalkerNear then
+				alertBadge.Visible = true
+				alertLabel.Text = "NUTCRACKER STALKING NEARBY — GET TO FIRELIGHT!"
+				alertLabel.TextColor3 = ACCENTS.NightCrimson
+			elseif worldState.WispsDraining > 0 then
+				alertBadge.Visible = true
+				alertLabel.Text =
+					`FROST WISP DRAINING HEARTH ({worldState.WispsDraining}) — BANISH IT!`
+				alertLabel.TextColor3 = ACCENTS.WarmthIce
+			elseif worldState.DownedCount > 0 then
+				alertBadge.Visible = true
+				alertLabel.Text =
+					`{worldState.DownedCount} SCOUT FROZEN IN THE SNOW — WARM THEM UP!`
+				alertLabel.TextColor3 = Theme.Gold
+			elseif
+				worldState.Phase == "Night" and worldState.NightNumber >= worldState.MaxNights
+			then
+				local pct = math.floor(worldState.BeaconCharge * 100 + 0.5)
+				alertBadge.Visible = true
+				if worldState.HearthFire < Config.BeaconMinHearthFire then
+					alertLabel.Text = `KEEP HEARTH ABOVE 50% — SKY-BEACON {pct}%`
+					alertLabel.TextColor3 = ACCENTS.FireCritical
+				else
+					alertLabel.Text = `SKY-BEACON IGNITING — {pct}% CHARGED`
+					alertLabel.TextColor3 = Theme.Gold
+				end
+			else
+				alertBadge.Visible = false
+			end
+		else
+			alertBadge.Visible = false
+		end
+	end
 
 	if hearthFill and hearthText then
 		TweenService:Create(hearthFill, BAR_TWEEN, { Size = UDim2.fromScale(fireRatio, 1) }):Play()

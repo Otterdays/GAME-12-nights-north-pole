@@ -32,6 +32,9 @@ export type BuiltWorld = {
 	HearthEmbers: ParticleEmitter,
 	SafeRingPart: BasePart,
 	FeedPrompt: ProximityPrompt,
+	SkyBeaconCore: BasePart,
+	SkyBeaconBeam: BasePart,
+	SkyBeaconLight: PointLight,
 	Hearthside: HearthsideRefs,
 }
 
@@ -121,6 +124,22 @@ local function buildDepartureBell(
 		Material = Enum.Material.Wood,
 		Parent = gate,
 	})
+	makePart({
+		Name = "CrossbeamSnow",
+		Size = Vector3.new(8.4, 0.3, 1.35),
+		CFrame = CFrame.new(pivot.X, 11.82, pivot.Z),
+		Color = BuildKit.Palette.SnowCap,
+		Material = Enum.Material.Snow,
+		CanCollide = false,
+		Parent = gate,
+	})
+	BuildKit.BuildGarlandSpan(
+		gate,
+		Vector3.new(pivot.X - 3.3, 10.65, pivot.Z + 0.55),
+		Vector3.new(pivot.X + 3.3, 10.65, pivot.Z + 0.55),
+		0.85,
+		6
+	)
 
 	local restCFrame = CFrame.new(pivot)
 	local root = makePart({
@@ -369,14 +388,14 @@ end
 -- A cargo sled parked at the south-east corner of the deck: ride it back to Workshop Square
 -- between expeditions (only usable at the Hearthside).
 local function buildReturnSled(parent: Instance): ProximityPrompt
-	local pos = Vector3.new(10.2, 1.0, 10.2)
+	local pos = Vector3.new(10.8, 1.0, 10.6)
 	local sled = BuildKit.BuildSled(parent, CFrame.lookAt(pos, pos + Vector3.new(1, 0, 1)), false)
 	sled.Name = "ReturnSled"
 
 	local post = makePart({
 		Name = "ReturnSledLamp",
 		Size = Vector3.new(0.4, 4.2, 0.4),
-		CFrame = CFrame.new(pos + Vector3.new(-2.2, 2.1, 1.1)),
+		CFrame = CFrame.new(pos + Vector3.new(-2.4, 2.1, 1.2)),
 		Color = BuildKit.Palette.Timber,
 		Material = Enum.Material.Wood,
 		CanCollide = false,
@@ -384,12 +403,12 @@ local function buildReturnSled(parent: Instance): ProximityPrompt
 	})
 	BuildKit.BuildFramedLantern(
 		sled,
-		CFrame.new(pos + Vector3.new(-2.2, 4.55, 1.1)),
+		CFrame.new(pos + Vector3.new(-2.4, 4.55, 1.2)),
 		0.9,
 		Color3.fromRGB(255, 198, 108),
 		true,
-		1.2,
-		12
+		1.5,
+		16
 	)
 
 	local prompt = Instance.new("ProximityPrompt")
@@ -402,6 +421,229 @@ local function buildReturnSled(parent: Instance): ProximityPrompt
 	prompt.Enabled = false
 	prompt.Parent = post
 	return prompt
+end
+
+-- Ring 3 (The Coal Hollows) landmark: dark slate ridge + tipped iron coal cart + smoldering crates.
+local function buildCoalHollowLandmark(
+	parent: Instance,
+	origin: Vector3,
+	yaw: number,
+	index: number
+)
+	local model = Instance.new("Model")
+	model.Name = `CoalHollowLandmark_{index}`
+	local cf = CFrame.new(origin) * CFrame.Angles(0, yaw, 0)
+
+	-- Jagged slate crag outcrop framing the hollow
+	BuildKit.BuildPyramid(
+		model,
+		"HollowRockMain",
+		(cf * CFrame.new(-4.5, -0.5, -2.5)).Position,
+		11,
+		9.5,
+		9.5,
+		yaw + 0.4,
+		BuildKit.Palette.SlateDark,
+		Enum.Material.Slate,
+		true
+	)
+	BuildKit.BuildPyramid(
+		model,
+		"HollowRockShoulder",
+		(cf * CFrame.new(2.2, -0.5, -4.2)).Position,
+		7.5,
+		6.2,
+		7.0,
+		yaw - 0.5,
+		BuildKit.Palette.Slate,
+		Enum.Material.Slate,
+		false
+	)
+	BuildKit.BuildPyramid(
+		model,
+		"HollowRockSnow",
+		(cf * CFrame.new(-4.5, 4.2, -2.5)).Position,
+		6.2,
+		5.2,
+		5.5,
+		yaw + 0.4,
+		BuildKit.Palette.SnowCap,
+		Enum.Material.Snow,
+		false
+	)
+
+	-- Tipped iron coal cart with warm smoldering coal bed
+	local cartCF = cf
+		* CFrame.new(1.8, 1.35, 1.4)
+		* CFrame.Angles(math.rad(14), math.rad(20), math.rad(-18))
+	makePart({
+		Name = "CoalCartHull",
+		Size = Vector3.new(3.8, 2.1, 5.2),
+		CFrame = cartCF,
+		Color = BuildKit.Palette.Iron,
+		Material = Enum.Material.Metal,
+		Parent = model,
+	})
+	makePart({
+		Name = "CoalCartEmbers",
+		Size = Vector3.new(3.1, 0.7, 4.4),
+		CFrame = cartCF * CFrame.new(0, 0.85, 0),
+		Color = Color3.fromRGB(255, 134, 36),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Parent = model,
+	})
+	for _, xWheel in { -1.9, 1.9 } do
+		for _, zWheel in { -1.6, 1.6 } do
+			makePart({
+				Name = "CartWheel",
+				Size = Vector3.new(0.32, 1.25, 1.25),
+				CFrame = cartCF * CFrame.new(xWheel, -1.05, zWheel),
+				Color = BuildKit.Palette.Brass,
+				Material = Enum.Material.Metal,
+				CanCollide = false,
+				Shape = Enum.PartType.Cylinder,
+				Parent = model,
+			})
+		end
+	end
+
+	-- Weathered timber warning post + low ember light (atmospheric Ring 3 landmark, not safe)
+	makePart({
+		Name = "HollowPost",
+		Size = Vector3.new(0.55, 6.2, 0.55),
+		CFrame = cf * CFrame.new(-2.8, 3.0, 3.6) * CFrame.Angles(math.rad(8), 0, math.rad(-6)),
+		Color = TIMBER_DARK,
+		Material = Enum.Material.Wood,
+		CanCollide = false,
+		Parent = model,
+	})
+	BuildKit.BuildFramedLantern(
+		model,
+		cf * CFrame.new(-2.4, 5.5, 4.1),
+		0.72,
+		BuildKit.Palette.Amber,
+		true,
+		1.1,
+		18
+	)
+
+	model.Parent = parent
+end
+
+-- Ring 4 (Wreckage Rim) secondary landmark: half-buried giant wooden rocking horse & frozen
+-- North Pole milepost (Story Bible §3 environmental storytelling).
+local function buildRockingHorseLandmark(parent: Instance, origin: Vector3)
+	local model = Instance.new("Model")
+	model.Name = "FrozenToyWreckLandmark"
+	local cf = CFrame.new(origin) * CFrame.Angles(0, math.rad(-42), 0)
+
+	local drift = makePart({
+		Name = "ToySnowbank",
+		Size = Vector3.new(14, 3.6, 11),
+		CFrame = cf * CFrame.new(0, 0.1, 0),
+		Color = Color3.fromRGB(228, 238, 248),
+		Material = Enum.Material.Snow,
+		CanCollide = false,
+		Parent = model,
+	})
+	local dm = Instance.new("SpecialMesh")
+	dm.MeshType = Enum.MeshType.Sphere
+	dm.Parent = drift
+
+	-- Tilted giant wooden rocking horse half-buried in snow
+	local horseCF = cf * CFrame.new(-1.2, 2.2, 0.6) * CFrame.Angles(math.rad(-12), 0, math.rad(22))
+	makePart({
+		Name = "HorseBody",
+		Size = Vector3.new(1.8, 2.1, 5.2),
+		CFrame = horseCF,
+		Color = BuildKit.Palette.TimberWarm,
+		Material = Enum.Material.Wood,
+		Parent = model,
+	})
+	makePart({
+		Name = "HorseSaddle",
+		Size = Vector3.new(1.98, 0.65, 2.1),
+		CFrame = horseCF * CFrame.new(0, 0.9, 0.1),
+		Color = Color3.fromRGB(168, 36, 44),
+		Material = Enum.Material.Fabric,
+		CanCollide = false,
+		Parent = model,
+	})
+	makePart({
+		Name = "HorseNeck",
+		Size = Vector3.new(1.3, 3.2, 1.5),
+		CFrame = horseCF * CFrame.new(0, 1.85, -2.1) * CFrame.Angles(math.rad(-22), 0, 0),
+		Color = BuildKit.Palette.TimberWarm,
+		Material = Enum.Material.Wood,
+		CanCollide = false,
+		Parent = model,
+	})
+	makePart({
+		Name = "HorseHead",
+		Size = Vector3.new(1.25, 1.35, 2.4),
+		CFrame = horseCF * CFrame.new(0, 3.15, -3.1) * CFrame.Angles(math.rad(16), 0, 0),
+		Color = BuildKit.Palette.TimberWarm,
+		Material = Enum.Material.Wood,
+		CanCollide = false,
+		Parent = model,
+	})
+	for _, xSide in { -0.95, 0.95 } do
+		makePart({
+			Name = "HorseRocker",
+			Size = Vector3.new(0.32, 0.45, 7.6),
+			CFrame = horseCF * CFrame.new(xSide, -2.05, 0),
+			Color = Color3.fromRGB(168, 36, 44),
+			Material = Enum.Material.Wood,
+			CanCollide = false,
+			Parent = model,
+		})
+	end
+
+	-- Tilted candy-striped North Pole milepost + scattered brass jingle bells
+	for seg = 0, 4 do
+		makePart({
+			Name = `MilepostStripe_{seg}`,
+			Size = Vector3.new(1.3, 0.72, 0.72),
+			CFrame = cf
+				* CFrame.new(4.2, 0.7 + seg * 1.25, -1.8)
+				* CFrame.Angles(math.rad(10), 0, math.rad(78)),
+			Color = if seg % 2 == 0 then Color3.fromRGB(186, 40, 48) else BuildKit.Palette.SnowCap,
+			Material = Enum.Material.Wood,
+			CanCollide = false,
+			Shape = Enum.PartType.Cylinder,
+			Parent = model,
+		})
+	end
+	for idx, bellOff in
+		{
+			Vector3.new(2.2, 0.65, 3.4),
+			Vector3.new(-4.1, 0.55, 2.8),
+			Vector3.new(3.6, 0.6, 1.6),
+		}
+	do
+		makePart({
+			Name = `ScatteredBell_{idx}`,
+			Size = Vector3.new(1.15, 1.15, 1.15),
+			CFrame = cf * CFrame.new(bellOff),
+			Color = BRASS,
+			Material = Enum.Material.Metal,
+			CanCollide = false,
+			Shape = Enum.PartType.Ball,
+			Parent = model,
+		})
+	end
+	BuildKit.BuildFramedLantern(
+		model,
+		cf * CFrame.new(3.2, 1.05, 2.4) * CFrame.Angles(0, 0, math.rad(24)),
+		0.76,
+		NOTCH_LIT,
+		true,
+		1.2,
+		18
+	)
+
+	model.Parent = parent
 end
 
 local WorldBuilder = {}
@@ -482,18 +724,91 @@ function WorldBuilder.Build(outpostSpawnEnabled: boolean): BuiltWorld
 		Parent = cabinModel,
 	})
 
-	-- Subtle radial warmth halo on the snow (softened so it reads as firelight glow, not a sharp disc)
+	-- Subtle radial warmth tint on the snow (inlaid stone+brass curb & HearthLight own the rim)
 	local safeRingPart = makePart({
 		Name = "SafeWarmthRing",
-		Size = Vector3.new(0.25, Config.SafeZoneRadius * 2, Config.SafeZoneRadius * 2),
-		CFrame = CFrame.new(0, 0.15, 0) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(255, 165, 68),
-		Material = Enum.Material.Neon,
+		Size = Vector3.new(0.2, Config.SafeZoneRadius * 2, Config.SafeZoneRadius * 2),
+		CFrame = CFrame.new(0, 0.08, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(255, 174, 68),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = false,
-		Transparency = 0.91,
+		Transparency = 0.92,
 		Shape = Enum.PartType.Cylinder,
 		Parent = cabinModel,
 	})
+
+	-- Inlaid stone-and-brass Safe Ring curb stones connecting the 8 perimeter cairns
+	local curbCount = 24
+	local curbChord = 2 * Config.SafeZoneRadius * math.sin(math.pi / curbCount) + 0.14
+	for i = 0, curbCount - 1 do
+		local a1 = (i / curbCount) * math.pi * 2
+		local a2 = ((i + 1) / curbCount) * math.pi * 2
+		local p1 = Vector3.new(
+			math.cos(a1) * Config.SafeZoneRadius,
+			0.12,
+			math.sin(a1) * Config.SafeZoneRadius
+		)
+		local p2 = Vector3.new(
+			math.cos(a2) * Config.SafeZoneRadius,
+			0.12,
+			math.sin(a2) * Config.SafeZoneRadius
+		)
+		makePart({
+			Name = `SafeCurbStone_{i}`,
+			Size = Vector3.new(1.15, 0.24, curbChord),
+			CFrame = CFrame.lookAt((p1 + p2) * 0.5, p2),
+			Color = if i % 2 == 0 then BuildKit.Palette.SlateDark else BuildKit.Palette.Slate,
+			Material = Enum.Material.Cobblestone,
+			CanCollide = false,
+			Parent = cabinModel,
+		})
+		if i % 3 == 0 then
+			makePart({
+				Name = `SafeCurbBrass_{i}`,
+				Size = Vector3.new(0.32, 0.28, curbChord * 0.85),
+				CFrame = CFrame.lookAt((p1 + p2) * 0.5, p2),
+				Color = BRASS,
+				Material = Enum.Material.Metal,
+				CanCollide = false,
+				Parent = cabinModel,
+			})
+		end
+	end
+
+	-- Four cardinal snow-dusted timber entry steps descending cleanly from the Cabin deck
+	local stepDirs = {
+		{ Pos = Vector3.new(0, 0.45, -17.6), Size = Vector3.new(9.5, 0.55, 1.8) },
+		{ Pos = Vector3.new(0, 0.45, 17.6), Size = Vector3.new(9.5, 0.55, 1.8) },
+		{ Pos = Vector3.new(-17.6, 0.45, 0), Size = Vector3.new(1.8, 0.55, 9.5) },
+		{ Pos = Vector3.new(17.6, 0.45, 0), Size = Vector3.new(1.8, 0.55, 9.5) },
+	}
+	for idx, spec in stepDirs do
+		makePart({
+			Name = `CabinEntryStep_{idx}`,
+			Size = spec.Size,
+			CFrame = CFrame.new(spec.Pos),
+			Color = TIMBER,
+			Material = Enum.Material.WoodPlanks,
+			Parent = cabinModel,
+		})
+	end
+
+	-- Stacked chopped firewood tucked neatly inside the NW corner wing (clear of all doorways)
+	for row = 0, 2 do
+		for col = 0, 3 - row do
+			makePart({
+				Name = `CabinFirewood_{row}_{col}`,
+				Size = Vector3.new(2.2, 0.54, 0.54),
+				CFrame = CFrame.new(-12.2 + col * 0.58 + row * 0.29, 1.3 + row * 0.46, -13.1)
+					* CFrame.Angles(0, math.rad(90), 0),
+				Color = if (row + col) % 2 == 0 then TIMBER else BuildKit.Palette.TimberWarm,
+				Material = Enum.Material.Wood,
+				CanCollide = false,
+				Shape = Enum.PartType.Cylinder,
+				Parent = cabinModel,
+			})
+		end
+	end
 
 	-- Eight low stone perimeter cairns marking the safe threshold along non-cardinal angles
 	for i = 0, 7 do
@@ -704,7 +1019,7 @@ function WorldBuilder.Build(outpostSpawnEnabled: boolean): BuiltWorld
 			CanCollide = false,
 			Parent = cabinModel,
 		})
-		-- Exposed under-eave rafter tails + horizontal fascia beam
+		-- Exposed under-eave rafter tails + horizontal fascia beam + warm evergreen garland swags
 		makePart({
 			Name = `EaveFascia_{side}`,
 			Size = Vector3.new(40.4, 0.72, 0.4),
@@ -714,6 +1029,15 @@ function WorldBuilder.Build(outpostSpawnEnabled: boolean): BuiltWorld
 			CanCollide = false,
 			Parent = cabinModel,
 		})
+		for _, gPair in { { -14.8, -5.2 }, { 5.2, 14.8 } } do
+			BuildKit.BuildGarlandSpan(
+				cabinModel,
+				Vector3.new(gPair[1], 13.75, side * 19.75),
+				Vector3.new(gPair[2], 13.75, side * 19.75),
+				1.05,
+				7
+			)
+		end
 		for rx = -16, 16, 4 do
 			makePart({
 				Name = `RafterTail_{side}_{rx}`,
@@ -728,13 +1052,89 @@ function WorldBuilder.Build(outpostSpawnEnabled: boolean): BuiltWorld
 	end
 
 	-- Timber ridge beam + East/West triangular gable ends with dark verge trim
+	local ridgeY = 15.1 + roofRise + 0.3
 	makePart({
 		Name = "RoofRidge",
 		Size = Vector3.new(41, 1.3, 1.3),
-		CFrame = CFrame.new(0, 15.1 + roofRise + 0.3, 0),
+		CFrame = CFrame.new(0, ridgeY, 0),
 		Color = TIMBER_DARK,
 		Material = Enum.Material.Wood,
 		CanCollide = false,
+		Parent = cabinModel,
+	})
+
+	-- Outpost Sky-Beacon Lantern Cage mounted atop the ridge: glows softly in Nights 1-11 and
+	-- ignites a towering golden Sky-Beacon column into the blizzard clouds on Night 12 & Victory.
+	local beaconBaseY = ridgeY + 0.65
+	makePart({
+		Name = "SkyBeaconPlinth",
+		Size = Vector3.new(3.8, 1.1, 3.8),
+		CFrame = CFrame.new(0, beaconBaseY + 0.55, 0),
+		Color = BuildKit.Palette.SlateDark,
+		Material = Enum.Material.Cobblestone,
+		CanCollide = false,
+		Parent = cabinModel,
+	})
+	for _, bx in { -1.25, 1.25 } do
+		for _, bz in { -1.25, 1.25 } do
+			makePart({
+				Name = "SkyBeaconStrut",
+				Size = Vector3.new(0.28, 3.6, 0.28),
+				CFrame = CFrame.new(bx, beaconBaseY + 2.8, bz),
+				Color = BuildKit.Palette.Iron,
+				Material = Enum.Material.Metal,
+				CanCollide = false,
+				Parent = cabinModel,
+			})
+		end
+	end
+	makePart({
+		Name = "SkyBeaconCrown",
+		Size = Vector3.new(3.4, 0.45, 3.4),
+		CFrame = CFrame.new(0, beaconBaseY + 4.75, 0),
+		Color = BRASS,
+		Material = Enum.Material.Metal,
+		CanCollide = false,
+		Parent = cabinModel,
+	})
+	makePart({
+		Name = "SkyBeaconSpire",
+		Size = Vector3.new(0.42, 2.2, 0.42),
+		CFrame = CFrame.new(0, beaconBaseY + 6.0, 0),
+		Color = BRASS,
+		Material = Enum.Material.Metal,
+		CanCollide = false,
+		Parent = cabinModel,
+	})
+	local skyBeaconCore = makePart({
+		Name = "SkyBeaconCore",
+		Size = Vector3.new(1.85, 1.85, 1.85),
+		CFrame = CFrame.new(0, beaconBaseY + 2.85, 0),
+		Color = Color3.fromRGB(255, 198, 84),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Transparency = 0.28,
+		Shape = Enum.PartType.Ball,
+		Parent = cabinModel,
+	})
+	local skyBeaconLight = Instance.new("PointLight")
+	skyBeaconLight.Name = "SkyBeaconLight"
+	skyBeaconLight.Color = Color3.fromRGB(255, 206, 98)
+	skyBeaconLight.Brightness = 0.9
+	skyBeaconLight.Range = 22
+	skyBeaconLight.Shadows = false
+	skyBeaconLight.Parent = skyBeaconCore
+
+	-- Dormant golden sky beam (Transparency = 1 until Night 12 Finale / Victory)
+	local skyBeaconBeam = makePart({
+		Name = "SkyBeaconBeam",
+		Size = Vector3.new(260, 2.6, 2.6),
+		CFrame = CFrame.new(0, beaconBaseY + 132, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(255, 214, 108),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Transparency = 1,
+		Shape = Enum.PartType.Cylinder,
 		Parent = cabinModel,
 	})
 	for _, x in { -15.5, 15.5 } do
@@ -996,7 +1396,7 @@ function WorldBuilder.Build(outpostSpawnEnabled: boolean): BuiltWorld
 		Name = "HearthEmberCore",
 		Size = Vector3.new(0.65, 4.4, 4.4),
 		CFrame = CFrame.new(Config.HearthPosition) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(255, 148, 32),
+		Color = Color3.fromRGB(255, 168, 36),
 		Material = Enum.Material.Neon,
 		Shape = Enum.PartType.Cylinder,
 		Parent = cabinModel,
@@ -1004,11 +1404,31 @@ function WorldBuilder.Build(outpostSpawnEnabled: boolean): BuiltWorld
 
 	local hearthLight = Instance.new("PointLight")
 	hearthLight.Name = "HearthLight"
-	hearthLight.Color = Color3.fromRGB(255, 168, 72)
-	hearthLight.Brightness = 4.2
-	hearthLight.Range = 54
+	hearthLight.Color = Color3.fromRGB(255, 174, 66)
+	hearthLight.Brightness = 5.4
+	hearthLight.Range = 64
 	hearthLight.Shadows = true
 	hearthLight.Parent = hearthPart
+
+	-- Warm upward ceiling-bounce fill so rafters, gable beams & Departure Bell glow richly
+	local bounceNode = makePart({
+		Name = "HearthBounceNode",
+		Size = Vector3.new(0.4, 0.4, 0.4),
+		CFrame = CFrame.new(0, 12.2, 0),
+		Color = BuildKit.Palette.Amber,
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		Transparency = 1,
+		Parent = cabinModel,
+	})
+	bounceNode.CanQuery = false
+	local rafterBounce = Instance.new("PointLight")
+	rafterBounce.Name = "RafterBounceLight"
+	rafterBounce.Color = Color3.fromRGB(255, 178, 76)
+	rafterBounce.Brightness = 1.65
+	rafterBounce.Range = 30
+	rafterBounce.Shadows = false
+	rafterBounce.Parent = bounceNode
 
 	local hearthFire = Instance.new("Fire")
 	hearthFire.Name = "HearthFlame"
@@ -1062,35 +1482,58 @@ function WorldBuilder.Build(outpostSpawnEnabled: boolean): BuiltWorld
 
 	cabinModel.Parent = worldFolder
 
-	-- Four breadcrumb trail lanterns pointing out from the cabin doors
-	local lanternOffsets = {
-		Vector3.new(0, 0, -28),
-		Vector3.new(0, 0, 28),
-		Vector3.new(-28, 0, 0),
-		Vector3.new(28, 0, 0),
+	-- Ring 1 & Ring 2 breadcrumb trail lanterns flanking the four cardinal sprint lanes
+	-- (offset +8.5 studs to keep doorways clear and leave hero cabin sightlines unobstructed)
+	local trailLanterns = {
+		-- Ring 1 (Lantern Trail, ~30 studs)
+		{ Pos = Vector3.new(8.5, 0, -29), Yaw = math.rad(180) },
+		{ Pos = Vector3.new(8.5, 0, 29), Yaw = 0 },
+		{ Pos = Vector3.new(29, 0, -8.5), Yaw = math.rad(-90) },
+		{ Pos = Vector3.new(-29, 0, 8.5), Yaw = math.rad(90) },
+		-- Ring 2 (Whispering Pines outer trail guides, ~58 studs)
+		{ Pos = Vector3.new(-6.5, 0, -58), Yaw = math.rad(180) },
+		{ Pos = Vector3.new(6.5, 0, 58), Yaw = 0 },
+		{ Pos = Vector3.new(58, 0, 6.5), Yaw = math.rad(-90) },
+		{ Pos = Vector3.new(-58, 0, -6.5), Yaw = math.rad(90) },
 	}
-	for _, pos in lanternOffsets do
-		buildTrailLantern(worldFolder, pos)
+	for _, spec in trailLanterns do
+		buildTrailLantern(worldFolder, spec.Pos, nil, spec.Yaw)
 	end
 
 	-- Procedural snow-dusted pine forest (deterministic seed for balanced sightlines)
 	local rng = Random.new(12252026)
 	local forestFolder = Instance.new("Folder")
 	forestFolder.Name = "PineForest"
+	local landmarkClearZones = {
+		{ Pos = Vector3.new(84, 0, -82), Radius = 18 },
+		{ Pos = Vector3.new(76, 0, 78), Radius = 16 },
+		{ Pos = Vector3.new(-74, 0, -58), Radius = 16 },
+		{ Pos = Vector3.new(-66, 0, 68), Radius = 16 },
+	}
 	for _ = 1, Config.TreeCount do
 		local angle = rng:NextNumber(0, math.pi * 2)
 		local radius = rng:NextNumber(Config.ForestInnerRadius, Config.ForestOuterRadius)
 		local x = math.cos(angle) * radius
 		local z = math.sin(angle) * radius
 		-- Leave slight clearings along the cardinal lantern paths
-		if math.abs(x) < 6 and math.abs(z) < 42 then
-			x += if x >= 0 then 9 else -9
-		elseif math.abs(z) < 6 and math.abs(x) < 42 then
-			z += if z >= 0 then 9 else -9
+		if math.abs(x) < 7 and math.abs(z) < 62 then
+			x += if x >= 0 then 10 else -10
+		elseif math.abs(z) < 7 and math.abs(x) < 62 then
+			z += if z >= 0 then 10 else -10
 		end
-		local scale = rng:NextNumber(0.85, 1.55)
-		local yaw = rng:NextNumber(0, math.pi * 2)
-		buildPineTree(forestFolder, Vector3.new(x, 0, z), scale, yaw)
+		local pos = Vector3.new(x, 0, z)
+		local blocked = false
+		for _, zone in landmarkClearZones do
+			if (pos - zone.Pos).Magnitude < zone.Radius then
+				blocked = true
+				break
+			end
+		end
+		if not blocked then
+			local scale = rng:NextNumber(0.85, 1.55)
+			local yaw = rng:NextNumber(0, math.pi * 2)
+			buildPineTree(forestFolder, pos, scale, yaw)
+		end
 	end
 	-- Tall outer sentinel pines framing the perimeter ridge behind the woods
 	for _ = 1, 24 do
@@ -1135,7 +1578,11 @@ function WorldBuilder.Build(outpostSpawnEnabled: boolean): BuiltWorld
 	end
 	outpostPeaks.Parent = worldFolder
 
-	-- Environmental storytelling: Ring 4 Crashed Sleigh Landmark + scattered snowdrifts
+	-- Environmental storytelling: Ring 3 Coal Hollows + Ring 4 Wreckage Rim landmarks
+	buildCoalHollowLandmark(worldFolder, Vector3.new(-74, 0, -58), math.rad(32), 1)
+	buildCoalHollowLandmark(worldFolder, Vector3.new(-66, 0, 68), math.rad(-48), 2)
+	buildRockingHorseLandmark(worldFolder, Vector3.new(76, 0, 78))
+
 	local wreckModel = Instance.new("Model")
 	wreckModel.Name = "CrashedSleighLandmark"
 	local wreckOrigin = Vector3.new(84, 0, -82) -- ~117 studs NE (Ring 4: Wreckage Rim)
@@ -1156,13 +1603,22 @@ function WorldBuilder.Build(outpostSpawnEnabled: boolean): BuiltWorld
 	driftMesh.MeshType = Enum.MeshType.Sphere
 	driftMesh.Parent = drift
 
-	-- Tilted crimson sleigh hull half-buried in the snowbank
+	-- Tilted crimson sleigh hull half-buried in the snowbank + ribbed seat & curved brass rails
 	makePart({
 		Name = "SleighHull",
 		Size = Vector3.new(6.8, 3.2, 11.5),
 		CFrame = wreckCFrame,
 		Color = Color3.fromRGB(168, 36, 44),
 		Material = Enum.Material.WoodPlanks,
+		Parent = wreckModel,
+	})
+	makePart({
+		Name = "SleighBench",
+		Size = Vector3.new(5.8, 0.7, 2.2),
+		CFrame = wreckCFrame * CFrame.new(0, 1.5, 1.8),
+		Color = BuildKit.Palette.TimberWarm,
+		Material = Enum.Material.WoodPlanks,
+		CanCollide = false,
 		Parent = wreckModel,
 	})
 	makePart({
@@ -1185,7 +1641,7 @@ function WorldBuilder.Build(outpostSpawnEnabled: boolean): BuiltWorld
 		CanCollide = false,
 		Parent = wreckModel,
 	})
-	-- Spilled wooden cargo crates + dim flickering survivor lantern
+	-- Spilled wooden cargo crates + warm framed survivor lantern
 	for idx, crateOffset in { Vector3.new(-7, 1.1, -3), Vector3.new(6.5, 0.9, 5.2) } do
 		makePart({
 			Name = `SpilledCrate_{idx}`,
@@ -1197,22 +1653,15 @@ function WorldBuilder.Build(outpostSpawnEnabled: boolean): BuiltWorld
 			Parent = wreckModel,
 		})
 	end
-	local wreckLantern = makePart({
-		Name = "WreckLantern",
-		Size = Vector3.new(0.9, 1.1, 0.9),
-		CFrame = CFrame.new(wreckOrigin + Vector3.new(-5.5, 0.7, 5.8))
-			* CFrame.Angles(0, 0, math.rad(28)),
-		Color = NOTCH_LIT,
-		Material = Enum.Material.Neon,
-		CanCollide = false,
-		Parent = wreckModel,
-	})
-	local wreckLight = Instance.new("PointLight")
-	wreckLight.Color = Color3.fromRGB(255, 178, 86)
-	wreckLight.Brightness = 1.4
-	wreckLight.Range = 20
-	wreckLight.Shadows = false
-	wreckLight.Parent = wreckLantern
+	BuildKit.BuildFramedLantern(
+		wreckModel,
+		CFrame.new(wreckOrigin + Vector3.new(-5.5, 0.85, 5.8)) * CFrame.Angles(0, 0, math.rad(28)),
+		0.9,
+		NOTCH_LIT,
+		true,
+		1.5,
+		22
+	)
 	wreckModel.Parent = worldFolder
 
 	-- Low wind-swept snowdrifts softening the flat snow floor across the forest rings
@@ -1246,6 +1695,9 @@ function WorldBuilder.Build(outpostSpawnEnabled: boolean): BuiltWorld
 		HearthEmbers = hearthEmbers,
 		SafeRingPart = safeRingPart,
 		FeedPrompt = feedPrompt,
+		SkyBeaconCore = skyBeaconCore,
+		SkyBeaconBeam = skyBeaconBeam,
+		SkyBeaconLight = skyBeaconLight,
 		Hearthside = {
 			BellPivot = bellPivot,
 			BellRestCFrame = bellRest,

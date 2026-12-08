@@ -144,7 +144,8 @@ function BuildKit.BuildPyramid(
 	end
 end
 
--- Shared 4-sided Alpine peak with a clean proud snow cap (no bowtie wedge pinches).
+-- Layered asymmetric Alpine peak: primary jagged crag + 2-3 offset rock shoulders
+-- with staggered snowlines so horizons read as dramatic Arctic peaks, never flat pyramids.
 function BuildKit.BuildMountainPeak(
 	parent: Instance,
 	basePos: Vector3,
@@ -155,34 +156,185 @@ function BuildKit.BuildMountainPeak(
 	local model = Instance.new("Model")
 	model.Name = "AlpinePeak"
 
-	BuildKit.BuildPyramid(
-		model,
-		"RockPeak",
-		basePos + Vector3.new(0, -2, 0),
-		radius * 2,
-		height,
-		radius * 2,
-		yaw,
-		Color3.fromRGB(46, 58, 80),
-		Enum.Material.Slate,
-		false
+	local rockDark = Color3.fromRGB(40, 52, 74)
+	local rockMid = Color3.fromRGB(50, 64, 88)
+
+	local function addSpire(
+		suffix: string,
+		offset: Vector3,
+		w: number,
+		h: number,
+		d: number,
+		spireYaw: number,
+		snowRatio: number,
+		rockColor: Color3
+	)
+		local p = basePos + offset
+		BuildKit.BuildPyramid(
+			model,
+			`RockPeak_{suffix}`,
+			p + Vector3.new(0, -2.5, 0),
+			w,
+			h,
+			d,
+			spireYaw,
+			rockColor,
+			Enum.Material.Slate,
+			false
+		)
+		local snowW = w * snowRatio + 1.0
+		local snowD = d * snowRatio + 1.0
+		local snowH = h * snowRatio + 0.75
+		BuildKit.BuildPyramid(
+			model,
+			`SnowPeak_{suffix}`,
+			p + Vector3.new(0, h - snowH - 1.75, 0),
+			snowW,
+			snowH,
+			snowD,
+			spireYaw,
+			P.Snow,
+			Enum.Material.Snow,
+			false
+		)
+	end
+
+	-- Primary elongated asymmetric summit ridge
+	addSpire("Main", Vector3.zero, radius * 2.15, height, radius * 1.78, yaw, 0.54, rockDark)
+
+	-- Flanking secondary crag shoulder (offset left-forward, rotated, higher snowline)
+	local rot = CFrame.Angles(0, yaw, 0)
+	local leftOff = (rot * Vector3.new(-radius * 0.56, 0, radius * 0.24))
+	addSpire(
+		"LeftShoulder",
+		leftOff,
+		radius * 1.48,
+		height * 0.72,
+		radius * 1.28,
+		yaw + 0.52,
+		0.48,
+		rockMid
 	)
 
-	local snowRatio = 0.58
-	local snowW = radius * 2 * snowRatio + 0.9
-	local snowH = height * snowRatio + 0.65
-	BuildKit.BuildPyramid(
-		model,
-		"SnowPeak",
-		basePos + Vector3.new(0, height - snowH - 1.35, 0),
-		snowW,
-		snowH,
-		snowW,
-		yaw,
-		P.Snow,
-		Enum.Material.Snow,
-		false
+	-- Opposite steeper rocky buttress spur (offset right-back, lower snowline)
+	local rightOff = (rot * Vector3.new(radius * 0.54, 0, -radius * 0.22))
+	addSpire(
+		"RightSpur",
+		rightOff,
+		radius * 1.32,
+		height * 0.58,
+		radius * 1.52,
+		yaw - 0.64,
+		0.42,
+		rockDark
 	)
+
+	-- Low snow-crusted foothill ridge grounding tall peaks into the valley snow
+	if height > 42 then
+		local footOff = (rot * Vector3.new(radius * 0.14, 0, radius * 0.58))
+		addSpire(
+			"Foothill",
+			footOff,
+			radius * 1.24,
+			height * 0.36,
+			radius * 1.05,
+			yaw + 0.3,
+			0.62,
+			rockMid
+		)
+	end
+
+	model.Parent = parent
+end
+
+-- Evergreen pine-needle garland swag with warm golden fairy bulbs (Art Bible: zero red neon).
+function BuildKit.BuildGarlandSpan(
+	parent: Instance,
+	pointA: Vector3,
+	pointB: Vector3,
+	sag: number,
+	segments: number
+)
+	local prev = pointA
+	for i = 1, segments do
+		local t = i / segments
+		local nextPt = pointA:Lerp(pointB, t) - Vector3.new(0, math.sin(t * math.pi) * sag, 0)
+		local segVec = nextPt - prev
+		local segLen = segVec.Magnitude
+		if segLen > 0.05 then
+			BuildKit.MakePart({
+				Name = "GarlandBough",
+				Size = Vector3.new(0.46, 0.46, segLen + 0.12),
+				CFrame = CFrame.lookAt((prev + nextPt) * 0.5, nextPt),
+				Color = if i % 2 == 0 then P.PineDark else P.Pine,
+				Material = Enum.Material.LeafyGrass,
+				CanCollide = false,
+				Parent = parent,
+			})
+		end
+		if i < segments then
+			BuildKit.MakePart({
+				Name = "GarlandBulb",
+				Size = Vector3.new(0.32, 0.32, 0.32),
+				CFrame = CFrame.new(nextPt - Vector3.new(0, 0.22, 0)),
+				Color = if i % 2 == 0 then P.Gold else P.Amber,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				Shape = Enum.PartType.Ball,
+				Parent = parent,
+			})
+		end
+		prev = nextPt
+	end
+end
+
+-- Sculpted brass clockwork gear with rim, dark iron axle hub, and 8 radial teeth.
+function BuildKit.BuildToothedGear(
+	parent: Instance,
+	centerCF: CFrame,
+	radius: number,
+	thickness: number,
+	toothCount: number?
+)
+	local teeth = toothCount or 8
+	local model = Instance.new("Model")
+	model.Name = "BrassGear"
+
+	BuildKit.MakePart({
+		Name = "GearBody",
+		Size = Vector3.new(thickness, radius * 1.72, radius * 1.72),
+		CFrame = centerCF * CFrame.Angles(0, math.rad(90), 0),
+		Color = P.Brass,
+		Material = Enum.Material.Metal,
+		CanCollide = false,
+		Shape = Enum.PartType.Cylinder,
+		Parent = model,
+	})
+	BuildKit.MakePart({
+		Name = "GearAxle",
+		Size = Vector3.new(thickness + 0.12, radius * 0.56, radius * 0.56),
+		CFrame = centerCF * CFrame.Angles(0, math.rad(90), 0),
+		Color = P.Iron,
+		Material = Enum.Material.Metal,
+		CanCollide = false,
+		Shape = Enum.PartType.Cylinder,
+		Parent = model,
+	})
+	local toothW = math.max(0.18, radius * 0.28)
+	local toothL = radius * 0.36
+	for i = 0, teeth - 1 do
+		local a = (i / teeth) * math.pi * 2
+		local toothCF = centerCF * CFrame.Angles(0, 0, a) * CFrame.new(0, radius * 0.9, 0)
+		BuildKit.MakePart({
+			Name = `GearTooth_{i}`,
+			Size = Vector3.new(toothW, toothL, thickness * 0.92),
+			CFrame = toothCF,
+			Color = P.Brass,
+			Material = Enum.Material.Metal,
+			CanCollide = false,
+			Parent = model,
+		})
+	end
 
 	model.Parent = parent
 end
@@ -358,12 +510,13 @@ function BuildKit.BuildPineTree(parent: Instance, position: Vector3, scale: numb
 	collarMesh.MeshType = Enum.MeshType.Sphere
 	collarMesh.Parent = collar
 
-	-- Four sharp 4-sided pyramid bough tiers + crisp snow-spire crown
+	-- Four lush evergreen bough tiers (8-pointed layered star silhouette on lower tiers
+	-- so trees read as soft organic snow-laden spruces rather than sharp square pyramids).
 	local tiers = {
-		{ Y = 4.6, W = 10.6, H = 5.8, Color = P.PineDark },
-		{ Y = 7.8, W = 8.4, H = 5.2, Color = P.Pine },
-		{ Y = 10.7, W = 6.2, H = 4.5, Color = P.PineMid },
-		{ Y = 13.0, W = 4.2, H = 4.6, Color = P.SnowCap },
+		{ Y = 4.4, W = 10.8, H = 5.9, Color = P.PineDark, Octagonal = true },
+		{ Y = 7.7, W = 8.5, H = 5.3, Color = P.Pine, Octagonal = true },
+		{ Y = 10.6, W = 6.2, H = 4.5, Color = P.PineMid, Octagonal = false },
+		{ Y = 13.0, W = 4.1, H = 4.7, Color = P.SnowCap, Octagonal = false },
 	}
 
 	for tierIndex, spec in tiers do
@@ -386,11 +539,28 @@ function BuildKit.BuildPineTree(parent: Instance, position: Vector3, scale: numb
 			false
 		)
 
+		if spec.Octagonal then
+			local w2 = w * 0.94
+			local h2 = h * 0.96
+			BuildKit.BuildPyramid(
+				model,
+				`BoughSub_{tierIndex}`,
+				position + Vector3.new(0, baseY + 0.12 * scale, 0),
+				w2,
+				h2,
+				w2,
+				tierYaw + math.rad(45),
+				P.Pine,
+				Enum.Material.LeafyGrass,
+				false
+			)
+		end
+
 		-- Proud snow cap seated cleanly above each green pyramid tier
 		if not isSnowCrown then
 			local snowRatio = 0.62
-			local snowW = w * snowRatio + 0.3 * scale
-			local snowH = h * snowRatio + 0.22 * scale
+			local snowW = w * snowRatio + 0.32 * scale
+			local snowH = h * snowRatio + 0.24 * scale
 			local snowY = (spec.Y + spec.H * (1 - snowRatio)) * scale + 0.12 * scale
 			BuildKit.BuildPyramid(
 				model,
@@ -404,6 +574,20 @@ function BuildKit.BuildPineTree(parent: Instance, position: Vector3, scale: numb
 				Enum.Material.Snow,
 				false
 			)
+			if spec.Octagonal then
+				BuildKit.BuildPyramid(
+					model,
+					`SnowCapSub_{tierIndex}`,
+					position + Vector3.new(0, snowY + 0.08 * scale, 0),
+					snowW * 0.94,
+					snowH * 0.95,
+					snowW * 0.94,
+					tierYaw + math.rad(45),
+					P.SnowCap,
+					Enum.Material.Snow,
+					false
+				)
+			end
 		end
 	end
 
@@ -660,7 +844,47 @@ function BuildKit.BuildLogBench(
 			CanCollide = false,
 			Parent = model,
 		})
+		-- Wrought-iron backrest stanchion + curved end armrest along the outer (+Z) edge
+		BuildKit.MakePart({
+			Name = "BenchBackPost",
+			Size = Vector3.new(0.2, 1.65, 0.2),
+			CFrame = orient * CFrame.new(xOff, 2.1, 0.78) * CFrame.Angles(math.rad(-10), 0, 0),
+			Color = P.Iron,
+			Material = Enum.Material.Metal,
+			CanCollide = false,
+			Parent = model,
+		})
 	end
+	for _, xArm in { -3.28, 3.28 } do
+		BuildKit.MakePart({
+			Name = "BenchArmrest",
+			Size = Vector3.new(0.22, 0.16, 1.45),
+			CFrame = orient * CFrame.new(xArm, 2.02, 0.08),
+			Color = P.Iron,
+			Material = Enum.Material.Metal,
+			CanCollide = false,
+			Parent = model,
+		})
+		BuildKit.MakePart({
+			Name = "BenchArmPost",
+			Size = Vector3.new(0.18, 0.62, 0.18),
+			CFrame = orient * CFrame.new(xArm, 1.72, -0.54),
+			Color = P.Iron,
+			Material = Enum.Material.Metal,
+			CanCollide = false,
+			Parent = model,
+		})
+	end
+	-- Hewn timber backrest slat with brass rivets
+	BuildKit.MakePart({
+		Name = "BenchBackrest",
+		Size = Vector3.new(6.8, 0.68, 0.26),
+		CFrame = orient * CFrame.new(0, 2.52, 0.88) * CFrame.Angles(math.rad(-10), 0, 0),
+		Color = P.TimberWarm,
+		Material = Enum.Material.WoodPlanks,
+		CanCollide = false,
+		Parent = model,
+	})
 
 	local seats: { Seat } = {}
 	for _, offset in { -1.7, 1.7 } do
@@ -878,17 +1102,19 @@ function BuildKit.BuildSled(parent: Instance, base: CFrame, isSolo: boolean?): M
 	return sled
 end
 
--- Handcrafted stone-rimmed Warming Brazier with stepped masonry ring, iron fire-grate rim,
--- stacked charred firewood logs, roaring Fire, rich golden PointLight, and rising embers.
+-- Handcrafted North Pole Hearth Brazier: staggered hand-laid fieldstone masonry ring,
+-- forged wrought-iron cradle & brass crown, mounded ash + glowing ember-coal bed, charred
+-- firewood pyre with glowing inner tips, 7 sculpted animated flame tongues, 4-layer modern
+-- ParticleEmitter stack (core flames, outer licks, rising sparks, woodsmoke), and dual warm lights.
 function BuildKit.BuildFirePit(parent: Instance, position: Vector3, radius: number): BasePart
 	local model = Instance.new("Model")
 	model.Name = "WarmingBrazier"
 
-	-- Outer stone step apron + inner masonry rim
+	-- Outer stone step apron + inner recessed masonry basin + coping lip
 	BuildKit.MakePart({
 		Name = "BrazierApron",
-		Size = Vector3.new(0.65, radius * 2.55, radius * 2.55),
-		CFrame = CFrame.new(position + Vector3.new(0, 0.32, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Size = Vector3.new(0.68, radius * 2.74, radius * 2.74),
+		CFrame = CFrame.new(position + Vector3.new(0, 0.34, 0)) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = P.SlateDark,
 		Material = Enum.Material.Cobblestone,
 		Shape = Enum.PartType.Cylinder,
@@ -896,32 +1122,96 @@ function BuildKit.BuildFirePit(parent: Instance, position: Vector3, radius: numb
 	})
 	BuildKit.MakePart({
 		Name = "FirePitStones",
-		Size = Vector3.new(1.65, radius * 2.05, radius * 2.05),
-		CFrame = CFrame.new(position + Vector3.new(0, 0.9, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = P.Slate,
+		Size = Vector3.new(1.55, radius * 2.02, radius * 2.02),
+		CFrame = CFrame.new(position + Vector3.new(0, 0.88, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = P.SlateDark,
 		Material = Enum.Material.Cobblestone,
 		Shape = Enum.PartType.Cylinder,
 		Parent = model,
 	})
+	-- Twelve staggered hand-laid carved fieldstone masonry blocks ringing the basin
+	local stoneCount = 12
+	local stoneR = radius * 1.02
+	for i = 0, stoneCount - 1 do
+		local a = (i / stoneCount) * math.pi * 2
+		local hVar = if i % 2 == 0 then 1.72 else 1.56
+		local rVar = stoneR + (if i % 3 == 0 then 0.08 else 0)
+		local stonePos = position
+			+ Vector3.new(math.cos(a) * rVar, hVar * 0.5 + 0.14, math.sin(a) * rVar)
+		BuildKit.MakePart({
+			Name = `MasonryStone_{i}`,
+			Size = Vector3.new(radius * 0.54, hVar, 0.88),
+			CFrame = CFrame.lookAt(stonePos, Vector3.new(position.X, stonePos.Y, position.Z)),
+			Color = if i % 2 == 0 then P.Slate else Color3.fromRGB(76, 88, 106),
+			Material = Enum.Material.Cobblestone,
+			CanCollide = false,
+			Parent = model,
+		})
+	end
+	BuildKit.MakePart({
+		Name = "BrazierBrassBand",
+		Size = Vector3.new(0.24, radius * 2.24, radius * 2.24),
+		CFrame = CFrame.new(position + Vector3.new(0, 1.56, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = P.Brass,
+		Material = Enum.Material.Metal,
+		Shape = Enum.PartType.Cylinder,
+		CanCollide = false,
+		Parent = model,
+	})
 
-	-- Eight iron decorative rim posts + horizontal iron fire-grate ring
-	local grateR = radius * 0.96
+	-- Eight forged wrought-iron cradle posts, curved ribs, brass finials & iron fire-grate ring
+	local grateR = radius * 1.0
 	local chordLen = 2 * grateR * math.sin(math.pi / 8) + 0.16
 	for i = 0, 7 do
 		local a = i * (math.pi * 0.25)
 		local nextA = (i + 1) * (math.pi * 0.25)
-		local p1 = position + Vector3.new(math.cos(a) * grateR, 2.25, math.sin(a) * grateR)
-		local p2 = position + Vector3.new(math.cos(nextA) * grateR, 2.25, math.sin(nextA) * grateR)
-		local rimPos = position + Vector3.new(math.cos(a) * grateR, 1.95, math.sin(a) * grateR)
+		local p1 = position + Vector3.new(math.cos(a) * grateR, 2.38, math.sin(a) * grateR)
+		local p2 = position + Vector3.new(math.cos(nextA) * grateR, 2.38, math.sin(nextA) * grateR)
+		local rimPos = position + Vector3.new(math.cos(a) * grateR, 2.04, math.sin(a) * grateR)
 		BuildKit.MakePart({
 			Name = "IronPost",
-			Size = Vector3.new(0.32, 0.85, 0.32),
+			Size = Vector3.new(0.32, 1.05, 0.32),
 			CFrame = CFrame.new(rimPos),
 			Color = P.Iron,
 			Material = Enum.Material.Metal,
 			CanCollide = false,
 			Parent = model,
 		})
+		-- Angled inward iron cradle rib cradling the fire logs
+		local ribMid = position
+			+ Vector3.new(math.cos(a) * (grateR * 0.78), 1.92, math.sin(a) * (grateR * 0.78))
+		BuildKit.MakePart({
+			Name = `CradleRib_{i}`,
+			Size = Vector3.new(0.18, 0.2, grateR * 0.44),
+			CFrame = CFrame.lookAt(ribMid, Vector3.new(position.X, 1.62, position.Z)),
+			Color = P.Iron,
+			Material = Enum.Material.Metal,
+			CanCollide = false,
+			Parent = model,
+		})
+		if i % 2 == 0 then
+			BuildKit.MakePart({
+				Name = "PostFinial",
+				Size = Vector3.new(0.44, 0.44, 0.44),
+				CFrame = CFrame.new(rimPos + Vector3.new(0, 0.62, 0)),
+				Color = P.Brass,
+				Material = Enum.Material.Metal,
+				CanCollide = false,
+				Shape = Enum.PartType.Ball,
+				Parent = model,
+			})
+			local buttressPos = position
+				+ Vector3.new(math.cos(a) * (radius * 1.18), 0.78, math.sin(a) * (radius * 1.18))
+			BuildKit.MakePart({
+				Name = "StoneButtress",
+				Size = Vector3.new(1.12, 1.38, 1.12),
+				CFrame = CFrame.new(buttressPos) * CFrame.Angles(0, -a, 0),
+				Color = P.SlateDark,
+				Material = Enum.Material.Slate,
+				CanCollide = false,
+				Parent = model,
+			})
+		end
 		BuildKit.MakePart({
 			Name = `GrateRing_{i}`,
 			Size = Vector3.new(0.22, 0.22, chordLen),
@@ -933,58 +1223,333 @@ function BuildKit.BuildFirePit(parent: Instance, position: Vector3, radius: numb
 		})
 	end
 
-	-- Crossed charred firewood logs stacked in a conical campfire bed
-	for i = 0, 3 do
-		local a = i * (math.pi * 0.25) + 0.22
+	-- Mounded dark charcoal & ash bed anchoring the coals
+	BuildKit.MakePart({
+		Name = "CharcoalBed",
+		Size = Vector3.new(0.65, radius * 1.72, radius * 1.72),
+		CFrame = CFrame.new(position + Vector3.new(0, 1.58, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(32, 26, 26),
+		Material = Enum.Material.Basalt,
+		CanCollide = false,
+		Shape = Enum.PartType.Cylinder,
+		Parent = model,
+	})
+
+	-- Deep glowing ember core + 14 faceted incandescent coal chunks nestled in the ash
+	local core = BuildKit.MakePart({
+		Name = "FirePitEmbers",
+		Size = Vector3.new(0.58, radius * 1.15, radius * 1.15),
+		CFrame = CFrame.new(position + Vector3.new(0, 1.72, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(238, 92, 6),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Shape = Enum.PartType.Cylinder,
+		Parent = model,
+	})
+	local coalPalette = {
+		Color3.fromRGB(224, 58, 4),
+		Color3.fromRGB(246, 112, 8),
+		Color3.fromRGB(255, 174, 22),
+	}
+	for i = 0, 13 do
+		local a = (i / 14) * math.pi * 2 + (i % 3) * 0.14
+		local dist = radius * (if i < 5 then 0.24 else 0.56 + (i % 3) * 0.08)
+		local coalSz = 0.48 + (i % 3) * 0.15
+		BuildKit.MakePart({
+			Name = `GlowingCoal_{i}`,
+			Size = Vector3.new(coalSz, coalSz * 0.62, coalSz * 0.88),
+			CFrame = CFrame.new(
+				position
+					+ Vector3.new(
+						math.cos(a) * dist,
+						1.84 + (if i < 5 then 0.16 else 0.03),
+						math.sin(a) * dist
+					)
+			) * CFrame.Angles(math.rad(14 * (i % 3)), a, math.rad(18 * ((i + 1) % 3))),
+			Color = coalPalette[(i % #coalPalette) + 1],
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			Parent = model,
+		})
+	end
+
+	-- Six low-slung charred firewood logs seated snugly inside the wrought-iron cradle
+	for i = 0, 5 do
+		local a = i * (math.pi / 3) + 0.22
+		local logCF = CFrame.new(position + Vector3.new(0, 1.88, 0))
+			* CFrame.Angles(0, a, math.rad(17))
 		BuildKit.MakePart({
 			Name = `FireLog_{i}`,
 			Size = Vector3.new(radius * 1.38, 0.56, 0.56),
-			CFrame = CFrame.new(position + Vector3.new(0, 1.88, 0))
-				* CFrame.Angles(0, a, math.rad(22)),
-			Color = Color3.fromRGB(46, 30, 22),
+			CFrame = logCF,
+			Color = Color3.fromRGB(40, 24, 18),
 			Material = Enum.Material.Wood,
+			CanCollide = false,
+			Shape = Enum.PartType.Cylinder,
+			Parent = model,
+		})
+		-- Glowing scorched char seam deep inside the log junction
+		BuildKit.MakePart({
+			Name = `LogEmberTip_{i}`,
+			Size = Vector3.new(radius * 0.34, 0.59, 0.59),
+			CFrame = logCF,
+			Color = Color3.fromRGB(238, 86, 6),
+			Material = Enum.Material.Neon,
+			Transparency = 0.2,
 			CanCollide = false,
 			Shape = Enum.PartType.Cylinder,
 			Parent = model,
 		})
 	end
 
-	local core = BuildKit.MakePart({
-		Name = "FirePitEmbers",
-		Size = Vector3.new(0.65, radius * 1.32, radius * 1.32),
-		CFrame = CFrame.new(position + Vector3.new(0, 1.72, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(255, 148, 32),
-		Material = Enum.Material.Neon,
-		CanCollide = false,
-		Shape = Enum.PartType.Cylinder,
-		Parent = model,
-	})
-	local fire = Instance.new("Fire")
-	fire.Color = Color3.fromRGB(255, 138, 36)
-	fire.SecondaryColor = Color3.fromRGB(255, 212, 108)
-	fire.Heat = 10
-	fire.Size = radius * 2.1
-	fire.Parent = core
+	-- Eleven sculpted, organic teardrop flame tongues (golden heart grazing the kettle bottom,
+	-- roaring amber mid-crown, deep furnace-orange outer licks — smoothly animated on client
+	-- every frame and seamlessly blended with the 4-layer ParticleEmitter fire stack).
+	local flameSpecs = {
+		-- Central molten-gold heart grazing the bottom of the hanging kettle
+		{
+			Off = Vector3.new(0, 2.95, 0),
+			Size = Vector3.new(1.55, 2.85, 1.55),
+			Rot = Vector3.new(3, 12, -3),
+			Color = Color3.fromRGB(255, 224, 62),
+			Trans = 0.2,
+			Phase = 0.0,
+		},
+		-- Secondary bright golden twin licking up alongside the heart
+		{
+			Off = Vector3.new(0.28, 2.82, 0.22),
+			Size = Vector3.new(1.22, 2.55, 1.22),
+			Rot = Vector3.new(7, 74, -8),
+			Color = Color3.fromRGB(255, 202, 36),
+			Trans = 0.26,
+			Phase = 0.7,
+		},
+		-- Four roaring amber mid-crown plumes swirling around the logs
+		{
+			Off = Vector3.new(-0.72, 2.7, 0.44),
+			Size = Vector3.new(1.28, 2.55, 1.28),
+			Rot = Vector3.new(12, 48, 15),
+			Color = Color3.fromRGB(255, 164, 16),
+			Trans = 0.3,
+			Phase = 1.4,
+		},
+		{
+			Off = Vector3.new(0.74, 2.68, -0.36),
+			Size = Vector3.new(1.24, 2.48, 1.24),
+			Rot = Vector3.new(-13, 132, -14),
+			Color = Color3.fromRGB(255, 154, 14),
+			Trans = 0.3,
+			Phase = 2.2,
+		},
+		{
+			Off = Vector3.new(0.16, 2.62, 0.78),
+			Size = Vector3.new(1.16, 2.35, 1.16),
+			Rot = Vector3.new(16, 215, -6),
+			Color = Color3.fromRGB(255, 144, 12),
+			Trans = 0.34,
+			Phase = 3.1,
+		},
+		{
+			Off = Vector3.new(-0.36, 2.6, -0.76),
+			Size = Vector3.new(1.16, 2.3, 1.16),
+			Rot = Vector3.new(-16, 290, 10),
+			Color = Color3.fromRGB(252, 136, 10),
+			Trans = 0.34,
+			Phase = 3.9,
+		},
+		-- Five deep furnace-orange outer licking tongues hugging the charred logs
+		{
+			Off = Vector3.new(1.08, 2.38, 0.54),
+			Size = Vector3.new(1.04, 1.95, 1.04),
+			Rot = Vector3.new(14, 82, -20),
+			Color = Color3.fromRGB(244, 102, 8),
+			Trans = 0.4,
+			Phase = 4.6,
+		},
+		{
+			Off = Vector3.new(-1.1, 2.36, -0.24),
+			Size = Vector3.new(1.02, 1.9, 1.02),
+			Rot = Vector3.new(-9, 172, 20),
+			Color = Color3.fromRGB(242, 96, 8),
+			Trans = 0.4,
+			Phase = 5.3,
+		},
+		{
+			Off = Vector3.new(-0.84, 2.34, 0.9),
+			Size = Vector3.new(0.96, 1.8, 0.96),
+			Rot = Vector3.new(18, 118, 15),
+			Color = Color3.fromRGB(238, 88, 6),
+			Trans = 0.42,
+			Phase = 6.1,
+		},
+		{
+			Off = Vector3.new(0.86, 2.32, -0.9),
+			Size = Vector3.new(0.96, 1.75, 0.96),
+			Rot = Vector3.new(-18, 245, -15),
+			Color = Color3.fromRGB(238, 86, 6),
+			Trans = 0.42,
+			Phase = 6.8,
+		},
+		{
+			Off = Vector3.new(-0.08, 2.28, -1.14),
+			Size = Vector3.new(0.92, 1.68, 0.92),
+			Rot = Vector3.new(-21, 340, 4),
+			Color = Color3.fromRGB(232, 78, 6),
+			Trans = 0.44,
+			Phase = 7.5,
+		},
+	}
+	for idx, spec in flameSpecs do
+		local tongueCF = CFrame.new(position + spec.Off)
+			* CFrame.Angles(math.rad(spec.Rot.X), math.rad(spec.Rot.Y), math.rad(spec.Rot.Z))
+		local tongue = BuildKit.MakePart({
+			Name = `FlameTongue_{idx}`,
+			Size = spec.Size,
+			CFrame = tongueCF,
+			Color = spec.Color,
+			Material = Enum.Material.Neon,
+			Transparency = spec.Trans,
+			CanCollide = false,
+			Parent = model,
+		})
+		tongue.CanQuery = false
+		tongue:SetAttribute("FlamePhase", spec.Phase)
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = tongue
+	end
 
+	-- Dual warm hearth lighting: hero shadow-casting core + soft golden upper fill
 	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 162, 62)
-	light.Brightness = 4.4
-	light.Range = 54
+	light.Name = "HearthMainLight"
+	light.Color = Color3.fromRGB(255, 164, 52)
+	light.Brightness = 6.2
+	light.Range = 68
 	light.Shadows = true
 	light.Parent = core
 
-	local embers = Instance.new("ParticleEmitter")
-	embers.Color = ColorSequence.new(Color3.fromRGB(255, 220, 110), Color3.fromRGB(255, 92, 24))
-	embers.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.32),
+	local upperAnchor = BuildKit.MakePart({
+		Name = "FlameFillAnchor",
+		Size = Vector3.new(0.6, 0.6, 0.6),
+		CFrame = CFrame.new(position + Vector3.new(0, 3.35, 0)),
+		Color = P.Amber,
+		Material = Enum.Material.SmoothPlastic,
+		Transparency = 1,
+		CanCollide = false,
+		Parent = model,
+	})
+	upperAnchor.CanQuery = false
+	local upperLight = Instance.new("PointLight")
+	upperLight.Name = "HearthWarmBounce"
+	upperLight.Color = Color3.fromRGB(255, 190, 86)
+	upperLight.Brightness = 2.6
+	upperLight.Range = 36
+	upperLight.Shadows = false
+	upperLight.Parent = upperAnchor
+
+	-- 4-layer modern ParticleEmitter stack for rich, living stylized fire
+	-- Layer 1: Bright golden-white heart flames
+	local coreFlames = Instance.new("ParticleEmitter")
+	coreFlames.Name = "CoreFlames"
+	coreFlames.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 246, 178)),
+		ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 184, 54)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(238, 92, 18)),
+	})
+	coreFlames.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.9),
+		NumberSequenceKeypoint.new(0.25, 1.65),
+		NumberSequenceKeypoint.new(0.75, 1.05),
 		NumberSequenceKeypoint.new(1, 0),
 	})
-	embers.Lifetime = NumberRange.new(1.2, 2.4)
-	embers.Rate = 18
-	embers.Speed = NumberRange.new(4, 10)
-	embers.SpreadAngle = Vector2.new(26, 26)
+	coreFlames.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.15),
+		NumberSequenceKeypoint.new(0.7, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	coreFlames.Squash = NumberSequence.new(0.45)
+	coreFlames.Lifetime = NumberRange.new(0.45, 0.85)
+	coreFlames.Rate = 28
+	coreFlames.Speed = NumberRange.new(3.5, 6.8)
+	coreFlames.SpreadAngle = Vector2.new(14, 14)
+	coreFlames.RotSpeed = NumberRange.new(-60, 60)
+	coreFlames.Drag = 2.0
+	coreFlames.Acceleration = Vector3.new(1.5, 7.5, 0.8)
+	coreFlames.LightEmission = 1
+	coreFlames.Parent = core
+
+	-- Layer 2: Deeper amber-orange outer flame licks
+	local outerFlames = Instance.new("ParticleEmitter")
+	outerFlames.Name = "OuterFlames"
+	outerFlames.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 154, 34)),
+		ColorSequenceKeypoint.new(0.6, Color3.fromRGB(232, 82, 16)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(168, 38, 12)),
+	})
+	outerFlames.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.8),
+		NumberSequenceKeypoint.new(0.35, 1.95),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	outerFlames.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.3),
+		NumberSequenceKeypoint.new(0.75, 0.55),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	outerFlames.Squash = NumberSequence.new(0.35)
+	outerFlames.Lifetime = NumberRange.new(0.55, 1.05)
+	outerFlames.Rate = 22
+	outerFlames.Speed = NumberRange.new(3.0, 6.2)
+	outerFlames.SpreadAngle = Vector2.new(26, 26)
+	outerFlames.RotSpeed = NumberRange.new(-90, 90)
+	outerFlames.Drag = 1.6
+	outerFlames.Acceleration = Vector3.new(2.4, 6.2, 1.2)
+	outerFlames.LightEmission = 0.9
+	outerFlames.Parent = core
+
+	-- Layer 3: Crisp rising golden-orange ember sparks drifting into the Arctic night
+	local embers = Instance.new("ParticleEmitter")
+	embers.Name = "RisingEmbers"
+	embers.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 232, 124)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 148, 36)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 78, 18)),
+	})
+	embers.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.28),
+		NumberSequenceKeypoint.new(0.7, 0.16),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	embers.Lifetime = NumberRange.new(1.5, 3.0)
+	embers.Rate = 32
+	embers.Speed = NumberRange.new(4.5, 11.5)
+	embers.SpreadAngle = Vector2.new(32, 32)
+	embers.Acceleration = Vector3.new(3.2, 3.8, 1.4)
+	embers.Drag = 0.6
 	embers.LightEmission = 1
 	embers.Parent = core
+
+	-- Layer 4: Soft atmospheric woodsmoke plume curling upward into the blue-hour sky
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Name = "HearthSmoke"
+	smoke.Color = ColorSequence.new(Color3.fromRGB(142, 162, 192), Color3.fromRGB(72, 92, 124))
+	smoke.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1.2),
+		NumberSequenceKeypoint.new(0.5, 2.8),
+		NumberSequenceKeypoint.new(1, 4.4),
+	})
+	smoke.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.84),
+		NumberSequenceKeypoint.new(0.4, 0.78),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	smoke.Lifetime = NumberRange.new(2.4, 3.8)
+	smoke.Rate = 7
+	smoke.Speed = NumberRange.new(2.8, 4.8)
+	smoke.SpreadAngle = Vector2.new(14, 14)
+	smoke.Acceleration = Vector3.new(2.2, 1.2, 1.0)
+	smoke.LightEmission = 0
+	smoke.Parent = upperAnchor
 
 	model.Parent = parent
 	return core

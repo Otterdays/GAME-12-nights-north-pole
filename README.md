@@ -1,4 +1,4 @@
-# 12 Nights at the North Pole
+# 12 Nights At The North Pole
 
 > A cozy-dark Christmas folklore co-op blizzard survival & extraction game for Roblox (1–6 players).
 

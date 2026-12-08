@@ -1,4 +1,4 @@
-"""Headless Blender 5.x renderer for 12 Nights at the North Pole visual critique.
+"""Headless Blender 5.x renderer for 12 Nights At The North Pole visual critique.
 
 Reads preview/scene.json (exported directly from our real Luau builders via Lune),
 reconstructs every Roblox primitive/material/PointLight in Blender Cycles with Arctic
@@ -131,17 +131,18 @@ def make_unit_meshes() -> dict[str, bpy.types.Mesh]:
     bm.free()
     meshes["CornerWedge"] = m
 
-    # 6. Stylized Cone (8-sided tapered flame tongue along Roblox +Y / Blender +Z)
+    # 6. Organic smooth-shaded teardrop flame plume (plump base tapering to curved licking tip)
     bm = bmesh.new()
-    bmesh.ops.create_cone(
-        bm,
-        cap_ends=True,
-        cap_tris=True,
-        segments=8,
-        radius1=0.5,
-        radius2=0.04,
-        depth=1.0,
-    )
+    bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=12, radius=0.5)
+    for v in bm.verts:
+        t = v.co.z + 0.5  # 0 at bottom, 1 at top
+        # Plump belly near base (t ~ 0.28), tapering gracefully to a soft curved flame tip
+        taper = math.sin(min(1.0, t * 1.15) * math.pi * 0.85) * (1.0 - t * 0.72) + (1.0 - t) * 0.18
+        sway = math.sin(t * math.pi) * 0.14 * t
+        v.co.x = v.co.x * max(0.05, taper * 1.18) + sway
+        v.co.y = v.co.y * max(0.05, taper * 1.18)
+    for f in bm.faces:
+        f.smooth = True
     m = bpy.data.meshes.new("UnitCone")
     bm.to_mesh(m)
     bm.free()
@@ -178,15 +179,26 @@ def get_material(
     bsdf.inputs["Base Color"].default_value = lin
 
     if mat_name == "Neon":
-        # Preserve rich chromatic saturation under AgX tone mapping (avoid pastel salmon/peach clip)
-        sat_lin = (lin[0] ** 1.18, lin[1] ** 1.18, lin[2] ** 1.18, 1.0)
-        alpha = max(0.04, 1.0 - transparency)
-        bsdf.inputs["Base Color"].default_value = sat_lin
-        bsdf.inputs["Emission Color"].default_value = sat_lin
-        bsdf.inputs["Emission Strength"].default_value = 2.8 * alpha
-        bsdf.inputs["Roughness"].default_value = 0.25
+        # Pure self-emissive shader (zero diffuse/blue-sky reflection so fire never turns pink/salmon)
+        nt.nodes.clear()
+        out_n = nt.nodes.new("ShaderNodeOutputMaterial")
+        em_n = nt.nodes.new("ShaderNodeEmission")
+        # Deepen chromatic saturation for rich golden-amber fire under AgX
+        sat_lin = (lin[0] ** 1.15, lin[1] ** 1.05, lin[2] ** 1.45, 1.0)
+        alpha = max(0.06, 1.0 - transparency)
+        em_n.inputs["Color"].default_value = sat_lin
+        em_n.inputs["Strength"].default_value = 2.15
         if transparency > 0.02:
-            bsdf.inputs["Alpha"].default_value = alpha
+            trans_n = nt.nodes.new("ShaderNodeBsdfTransparent")
+            mix_n = nt.nodes.new("ShaderNodeMixShader")
+            mix_n.inputs["Fac"].default_value = alpha
+            nt.links.new(trans_n.outputs["BSDF"], mix_n.inputs[1])
+            nt.links.new(em_n.outputs["Emission"], mix_n.inputs[2])
+            nt.links.new(mix_n.outputs["Shader"], out_n.inputs["Surface"])
+        else:
+            nt.links.new(em_n.outputs["Emission"], out_n.inputs["Surface"])
+        cache[key] = mat
+        return mat
     elif mat_name == "ForceField":
         opaque = max(0.08, 1.0 - transparency)
         bsdf.inputs["Emission Color"].default_value = lin
@@ -227,9 +239,38 @@ def setup_world_and_compositor(scene: bpy.types.Scene) -> dict:
     ramp = nt.nodes.new("ShaderNodeValToRGB")
 
     ramp.color_ramp.elements.new(0.18)
+    # Subtle Arctic night starfield speckled high across the twilight sky (matches Roblox Sky.StarCount)
+    vor = nt.nodes.new("ShaderNodeTexVoronoi")
+    vor.inputs["Scale"].default_value = 260.0
+    star_ramp = nt.nodes.new("ShaderNodeValToRGB")
+    star_ramp.color_ramp.elements[0].position = 0.0
+    star_ramp.color_ramp.elements[0].color = (1.0, 1.0, 1.0, 1.0)
+    star_ramp.color_ramp.elements[1].position = 0.045
+    star_ramp.color_ramp.elements[1].color = (0.0, 0.0, 0.0, 1.0)
+    sky_mask = nt.nodes.new("ShaderNodeValToRGB")
+    sky_mask.color_ramp.elements[0].position = 0.14
+    sky_mask.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+    sky_mask.color_ramp.elements[1].position = 0.34
+    sky_mask.color_ramp.elements[1].color = (0.65, 0.78, 1.0, 1.0)
+    star_mul = nt.nodes.new("ShaderNodeMix")
+    star_mul.data_type = "RGBA"
+    star_mul.blend_type = "MULTIPLY"
+    star_mul.inputs["Factor"].default_value = 1.0
+    sky_add = nt.nodes.new("ShaderNodeMix")
+    sky_add.data_type = "RGBA"
+    sky_add.blend_type = "ADD"
+    sky_add.inputs["Factor"].default_value = 0.7
+
     nt.links.new(tex_coord.outputs["Generated"], sep.inputs["Vector"])
+    nt.links.new(tex_coord.outputs["Generated"], vor.inputs["Vector"])
+    nt.links.new(vor.outputs["Distance"], star_ramp.inputs["Fac"])
+    nt.links.new(sep.outputs["Z"], sky_mask.inputs["Fac"])
+    nt.links.new(star_ramp.outputs["Color"], star_mul.inputs[6])
+    nt.links.new(sky_mask.outputs["Color"], star_mul.inputs[7])
     nt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
-    nt.links.new(ramp.outputs["Color"], bg.inputs["Color"])
+    nt.links.new(ramp.outputs["Color"], sky_add.inputs[6])
+    nt.links.new(star_mul.outputs[2], sky_add.inputs[7])
+    nt.links.new(sky_add.outputs[2], bg.inputs["Color"])
     nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
 
     sun_data = bpy.data.lights.new("ArcticSun", type="SUN")
@@ -391,6 +432,187 @@ def main() -> None:
         obj.data = meshes[mesh_copy_key]
         scene.collection.objects.link(obj)
 
+    # Build seamless smooth curved Beam ribbons (Aurora Borealis curtains + Beacon Lighthouse beam)
+    for b_idx, b in enumerate(data.get("beams", [])):
+        is_beacon_beam = b.get("name") == "BeaconSpotlightBeam"
+        p0 = rbx_vec(b["p0"])
+        p1 = rbx_vec(b["p1"])
+        w0 = float(b.get("width0", 20.0))
+        w1 = float(b.get("width1", 20.0))
+        c0 = float(b.get("curve0", 0.0))
+        c1 = float(b.get("curve1", 0.0))
+        ctrl1 = p0.lerp(p1, 0.33) + Vector((0.0, -c0 * 0.45, c0 * 0.32))
+        ctrl2 = p0.lerp(p1, 0.67) + Vector((0.0, -c1 * 0.45, c1 * 0.28))
+
+        segs = 20 if is_beacon_beam else 44
+        bm = bmesh.new()
+        uv_layer = bm.loops.layers.uv.new("UVMap")
+        cols = []
+        for s in range(segs + 1):
+            t = s / segs
+            mt = 1.0 - t
+            center = (
+                (mt**3) * p0
+                + 3 * (mt**2) * t * ctrl1
+                + 3 * mt * (t**2) * ctrl2
+                + (t**3) * p1
+            )
+            if is_beacon_beam:
+                h = w0 * mt + w1 * t
+                v_bot = bm.verts.new(center + Vector((0.0, 0.0, -h * 0.5)))
+                v_top = bm.verts.new(center + Vector((0.0, 0.0, h * 0.5)))
+            else:
+                h = (w0 * mt + w1 * t) * (0.65 + 0.35 * math.sin(t * math.pi))
+                v_bot = bm.verts.new(center + Vector((0.0, 0.0, -h * 0.42)))
+                v_top = bm.verts.new(center + Vector((0.0, -h * 0.25, h * 0.72)))
+            cols.append((v_bot, v_top, t))
+
+        for s in range(segs):
+            b0, t0, u0 = cols[s]
+            b1, t1, u1 = cols[s + 1]
+            face = bm.faces.new((b0, b1, t1, t0))
+            face.smooth = True
+            uvs = [(u0, 0.0), (u1, 0.0), (u1, 1.0), (u0, 1.0)]
+            for loop, uv in zip(face.loops, uvs):
+                loop[uv_layer].uv = uv
+
+        mesh = bpy.data.meshes.new(f"BeamMesh_{b_idx}")
+        bm.to_mesh(mesh)
+        bm.free()
+
+        mat = bpy.data.materials.new(f"M_Beam_{b_idx}")
+        mat.use_nodes = True
+        nt = mat.node_tree
+        nt.nodes.clear()
+        out_n = nt.nodes.new("ShaderNodeOutputMaterial")
+        trans_n = nt.nodes.new("ShaderNodeBsdfTransparent")
+        em_n = nt.nodes.new("ShaderNodeEmission")
+        mix_n = nt.nodes.new("ShaderNodeMixShader")
+
+        uv_n = nt.nodes.new("ShaderNodeUVMap")
+        uv_n.uv_map = "UVMap"
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(uv_n.outputs["UV"], sep.inputs["Vector"])
+
+        col_ramp = nt.nodes.new("ShaderNodeValToRGB")
+        c_a = b["colorA"]
+        c_b = b["colorB"]
+        if is_beacon_beam:
+            col_ramp.color_ramp.elements[0].color = (
+                srgb_to_linear(c_a[0]),
+                srgb_to_linear(c_a[1]),
+                srgb_to_linear(c_a[2]),
+                1.0,
+            )
+            col_ramp.color_ramp.elements[1].color = (
+                srgb_to_linear(c_b[0]),
+                srgb_to_linear(c_b[1]),
+                srgb_to_linear(c_b[2]),
+                1.0,
+            )
+            nt.links.new(sep.outputs["X"], col_ramp.inputs["Fac"])
+            nt.links.new(col_ramp.outputs["Color"], em_n.inputs["Color"])
+            em_n.inputs["Strength"].default_value = 2.0
+        else:
+            # Authentic Northern Lights vertical spectral shift:
+            # luminous emerald base -> electric arctic-cyan heart -> ethereal amethyst-violet crown
+            col_ramp.color_ramp.elements[0].position = 0.08
+            col_ramp.color_ramp.elements[0].color = (
+                srgb_to_linear(c_a[0]),
+                srgb_to_linear(c_a[1]),
+                srgb_to_linear(c_a[2]),
+                1.0,
+            )
+            mid_el = col_ramp.color_ramp.elements.new(0.45)
+            mid_el.color = (
+                srgb_to_linear(c_b[0]),
+                srgb_to_linear(c_b[1]),
+                srgb_to_linear(c_b[2]),
+                1.0,
+            )
+            col_ramp.color_ramp.elements[2].position = 0.88
+            col_ramp.color_ramp.elements[2].color = (
+                srgb_to_linear(0.58),
+                srgb_to_linear(0.42),
+                srgb_to_linear(0.98),
+                1.0,
+            )
+            nt.links.new(sep.outputs["Y"], col_ramp.inputs["Fac"])
+            nt.links.new(col_ramp.outputs["Color"], em_n.inputs["Color"])
+            em_n.inputs["Strength"].default_value = 2.65
+
+        u_fade = nt.nodes.new("ShaderNodeValToRGB")
+        if is_beacon_beam:
+            u_fade.color_ramp.elements[0].position = 0.0
+            u_fade.color_ramp.elements[0].color = (1.0, 1.0, 1.0, 1.0)
+            u_fade.color_ramp.elements[1].position = 1.0
+            u_fade.color_ramp.elements[1].color = (0.0, 0.0, 0.0, 1.0)
+        else:
+            u_fade.color_ramp.elements[0].position = 0.0
+            u_fade.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+            e_mid = u_fade.color_ramp.elements.new(0.5)
+            e_mid.color = (1.0, 1.0, 1.0, 1.0)
+            u_fade.color_ramp.elements[2].position = 1.0
+            u_fade.color_ramp.elements[2].color = (0.0, 0.0, 0.0, 1.0)
+        nt.links.new(sep.outputs["X"], u_fade.inputs["Fac"])
+
+        v_fade = nt.nodes.new("ShaderNodeValToRGB")
+        v_fade.color_ramp.elements[0].position = 0.0
+        v_fade.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+        v_peak = v_fade.color_ramp.elements.new(0.5 if is_beacon_beam else 0.18)
+        v_peak.color = (1.0, 1.0, 1.0, 1.0)
+        v_fade.color_ramp.elements[2].position = 1.0
+        v_fade.color_ramp.elements[2].color = (0.0, 0.0, 0.0, 1.0)
+        nt.links.new(sep.outputs["Y"], v_fade.inputs["Fac"])
+
+        mul1 = nt.nodes.new("ShaderNodeMath")
+        mul1.operation = "MULTIPLY"
+        nt.links.new(u_fade.outputs["Color"], mul1.inputs[0])
+        nt.links.new(v_fade.outputs["Color"], mul1.inputs[1])
+
+        if is_beacon_beam:
+            mul2 = nt.nodes.new("ShaderNodeMath")
+            mul2.operation = "MULTIPLY"
+            mul2.inputs[1].default_value = 0.22
+            nt.links.new(mul1.outputs["Value"], mul2.inputs[0])
+            final_fac = mul2.outputs["Value"]
+        else:
+            # Vertical shimmering aurora ray striations (classic Nordic curtain folds!)
+            wave_n = nt.nodes.new("ShaderNodeTexWave")
+            wave_n.wave_type = "BANDS"
+            wave_n.bands_direction = "X"
+            wave_n.inputs["Scale"].default_value = 18.0
+            wave_n.inputs["Distortion"].default_value = 5.5
+            wave_n.inputs["Detail"].default_value = 3.0
+            nt.links.new(uv_n.outputs["UV"], wave_n.inputs["Vector"])
+
+            ray_map = nt.nodes.new("ShaderNodeMapRange")
+            ray_map.inputs["From Min"].default_value = 0.0
+            ray_map.inputs["From Max"].default_value = 1.0
+            ray_map.inputs["To Min"].default_value = 0.42
+            ray_map.inputs["To Max"].default_value = 1.0
+            nt.links.new(wave_n.outputs["Fac"], ray_map.inputs["Value"])
+
+            mul_ray = nt.nodes.new("ShaderNodeMath")
+            mul_ray.operation = "MULTIPLY"
+            nt.links.new(mul1.outputs["Value"], mul_ray.inputs[0])
+            nt.links.new(ray_map.outputs["Result"], mul_ray.inputs[1])
+
+            mul2 = nt.nodes.new("ShaderNodeMath")
+            mul2.operation = "MULTIPLY"
+            mul2.inputs[1].default_value = 0.44 if b_idx <= 1 else 0.30
+            nt.links.new(mul_ray.outputs["Value"], mul2.inputs[0])
+            final_fac = mul2.outputs["Value"]
+
+        nt.links.new(final_fac, mix_n.inputs["Fac"])
+        nt.links.new(trans_n.outputs["BSDF"], mix_n.inputs[1])
+        nt.links.new(em_n.outputs["Emission"], mix_n.inputs[2])
+        nt.links.new(mix_n.outputs["Shader"], out_n.inputs["Surface"])
+
+        mesh.materials.append(mat)
+        obj = bpy.data.objects.new(b["name"], mesh)
+        scene.collection.objects.link(obj)
+
     for idx, lt in enumerate(data["lights"]):
         ldata = bpy.data.lights.new(f"L_{idx}_{lt['name']}", type="POINT")
         c = lt["color"]
@@ -449,9 +671,9 @@ def main() -> None:
         (
             "05_outpost_cabin",
             "5. Outpost Cabin",
-            [-9.5, 8.2, 34.5],
-            [1.0, 12.0, -2.0],
-            78.0,
+            [-8.5, 11.4, 34.0],
+            [1.0, 12.2, -2.0],
+            84.0,
             "blizzard_night",
             False,
         ),
@@ -463,6 +685,18 @@ def main() -> None:
             62.0,
             "blizzard_night",
             True,
+        ),
+    ]
+
+    extra_shots = [
+        (
+            "07_brazier_closeup",
+            "7. Center Brazier Close-Up",
+            [hx - 9.2, hy + 5.8, hz + 10.6],
+            [hx, hy + 3.4, hz],
+            58.0,
+            "twilight",
+            False,
         ),
     ]
 
@@ -480,6 +714,16 @@ def main() -> None:
         manifest.append({"label": label, "file": out_file.name})
         if only_filter and slug not in only_filter and not any(slug.startswith(f) for f in only_filter):
             continue
+        apply_mood(mood_rig, mood, use_rim)
+        look_at_camera(cam_obj, rbx_vec(eye), rbx_vec(target), fov)
+        scene.render.filepath = str(out_file)
+        bpy.ops.render.render(write_still=True)
+        print(f"Rendered {out_file.relative_to(REPO_ROOT)}")
+
+    for slug, label, eye, target, fov, mood, use_rim in extra_shots:
+        if not only_filter or (slug not in only_filter and not any(slug.startswith(f) for f in only_filter)):
+            continue
+        out_file = OUT_DIR / f"{slug}.png"
         apply_mood(mood_rig, mood, use_rim)
         look_at_camera(cam_obj, rbx_vec(eye), rbx_vec(target), fov)
         scene.render.filepath = str(out_file)

@@ -30,6 +30,22 @@ type AtmospherePreset = {
 
 local AtmosphereController = {}
 
+type AnimatedFlame = {
+	Part: BasePart,
+	BaseCF: CFrame,
+	BaseSize: Vector3,
+	Phase: number,
+}
+
+type AnimatedAurora = {
+	Beam: Beam,
+	BaseCurve0: number,
+	BaseCurve1: number,
+	BaseWidth0: number,
+	BaseWidth1: number,
+	Phase: number,
+}
+
 local snowAnchor: Part? = nil
 local snowEmitter: ParticleEmitter? = nil
 local trauma = 0
@@ -39,6 +55,13 @@ local currentWarmthRatio = 1
 local shakeSeed = 0
 local flickerSeed = 0
 local flickerLights: { PointLight } = {}
+local animatedFlames: { AnimatedFlame } = {}
+local trackedFlames: { [BasePart]: boolean } = {}
+local animatedAuroras: { AnimatedAurora } = {}
+local trackedAuroras: { [Beam]: boolean } = {}
+local spinningGlobes: { { Part: BasePart, Speed: number } } = {}
+local trackedGlobes: { [BasePart]: boolean } = {}
+local beaconEmberLight: PointLight? = nil
 local flickerScanAccum = 0
 
 local DAY_PRESET: AtmospherePreset = {
@@ -109,6 +132,23 @@ local NIGHT_PRESET: AtmospherePreset = {
 	Tint = Color3.fromRGB(184, 212, 255),
 }
 
+-- Night 12 Finale (Art Bible §2): super-blizzard whiteout framing the golden Sky-Beacon
+local FINALE_PRESET: AtmospherePreset = {
+	ClockTime = 0.2,
+	Brightness = 0.35,
+	Ambient = Color3.fromRGB(12, 18, 38),
+	OutdoorAmbient = Color3.fromRGB(14, 24, 52),
+	FogDensity = 0.66,
+	FogColor = Color3.fromRGB(20, 36, 70),
+	FogDecay = Color3.fromRGB(8, 12, 26),
+	SnowRate = 210,
+	SnowAccel = Vector3.new(46, -5, 22),
+	SnowSpeedMin = 24,
+	SnowSpeedMax = 38,
+	BloomIntensity = 0.48,
+	Tint = Color3.fromRGB(168, 198, 255),
+}
+
 local targetPreset: AtmospherePreset = HUB_PRESET
 local inHub = true
 
@@ -170,11 +210,11 @@ local function spawnLocalBurst(
 end
 
 -- Attach non-replicated subtle flicker lights to Hearth & Square brazier cores so firelight breathes
--- without ever fighting server-driven HearthLight.Brightness updates.
+-- without ever fighting server-driven HearthLight.Brightness updates, and register stylized FlameTongues.
 local function ensureFireFlickerLights()
 	local targets = {
-		{ Folder = "NorthPoleWorld", PartName = "HearthEmberCore", Range = 30 },
-		{ Folder = "WorkshopSquare", PartName = "FirePitEmbers", Range = 24 },
+		{ Folder = "NorthPoleWorld", PartName = "HearthEmberCore", Range = 32 },
+		{ Folder = "WorkshopSquare", PartName = "FirePitEmbers", Range = 36 },
 	}
 	for _, spec in targets do
 		local folder = workspace:FindFirstChild(spec.Folder)
@@ -182,12 +222,76 @@ local function ensureFireFlickerLights()
 		if core and core:IsA("BasePart") and not core:FindFirstChild("ClientFireFlicker") then
 			local light = Instance.new("PointLight")
 			light.Name = "ClientFireFlicker"
-			light.Color = Color3.fromRGB(255, 168, 72)
-			light.Brightness = 0.4
+			light.Color = Color3.fromRGB(255, 168, 58)
+			light.Brightness = 0.6
 			light.Range = spec.Range
 			light.Shadows = false
 			light.Parent = core
 			table.insert(flickerLights, light)
+		end
+	end
+
+	local square = workspace:FindFirstChild("WorkshopSquare")
+	local brazier = if square then square:FindFirstChild("WarmingBrazier") else nil
+	if brazier then
+		for _, child in brazier:GetChildren() do
+			if child:IsA("BasePart") and not trackedFlames[child] then
+				local phase = child:GetAttribute("FlamePhase")
+				if typeof(phase) == "number" then
+					trackedFlames[child] = true
+					table.insert(animatedFlames, {
+						Part = child,
+						BaseCF = child.CFrame,
+						BaseSize = child.Size,
+						Phase = phase,
+					})
+				end
+			end
+		end
+	end
+
+	local auroraFolder = if square then square:FindFirstChild("AuroraBorealis") else nil
+	if auroraFolder then
+		for _, child in auroraFolder:GetChildren() do
+			if child:IsA("Beam") and not trackedAuroras[child] then
+				local c0 = child:GetAttribute("BaseCurve0")
+				local c1 = child:GetAttribute("BaseCurve1")
+				local w0 = child:GetAttribute("BaseWidth0")
+				local w1 = child:GetAttribute("BaseWidth1")
+				local phase = child:GetAttribute("AuroraPhase")
+				if
+					typeof(c0) == "number"
+					and typeof(c1) == "number"
+					and typeof(phase) == "number"
+				then
+					trackedAuroras[child] = true
+					table.insert(animatedAuroras, {
+						Beam = child,
+						BaseCurve0 = c0,
+						BaseCurve1 = c1,
+						BaseWidth0 = if typeof(w0) == "number" then w0 else child.Width0,
+						BaseWidth1 = if typeof(w1) == "number" then w1 else child.Width1,
+						Phase = phase,
+					})
+				end
+			end
+		end
+	end
+
+	local marker = if square then square:FindFirstChild("NorthPoleMarker") else nil
+	local globe = if marker then marker:FindFirstChild("NorthPoleGlobe") else nil
+	if globe and globe:IsA("BasePart") and not trackedGlobes[globe] then
+		local spd = globe:GetAttribute("SpinSpeed")
+		if typeof(spd) == "number" then
+			trackedGlobes[globe] = true
+			table.insert(spinningGlobes, { Part = globe, Speed = spd })
+		end
+	end
+
+	if not beaconEmberLight or beaconEmberLight.Parent == nil then
+		local ember = if square then square:FindFirstChild("LastEmber", true) else nil
+		if ember and ember:IsA("PointLight") then
+			beaconEmberLight = ember
 		end
 	end
 end
@@ -249,10 +353,15 @@ function AtmosphereController.ApplySync(payload: Types.SyncPayload)
 		return
 	end
 	local phase = payload.World.Phase
-	targetPreset = if phase == "Night"
-		then NIGHT_PRESET
-		elseif phase == "Lobby" then LOBBY_PRESET
-		else DAY_PRESET
+	if phase == "Night" then
+		targetPreset = if payload.World.NightNumber >= payload.World.MaxNights
+			then FINALE_PRESET
+			else NIGHT_PRESET
+	elseif phase == "Lobby" then
+		targetPreset = LOBBY_PRESET
+	else
+		targetPreset = DAY_PRESET
+	end
 	currentWarmthRatio =
 		math.clamp(payload.Player.Warmth / math.max(1, payload.Player.MaxWarmth), 0, 1)
 
@@ -284,9 +393,42 @@ function AtmosphereController.HandleVfxCue(cue: Types.VfxCueKind, position: Vect
 	elseif cue == "HearthFed" then
 		AtmosphereController.AddTrauma(0.18)
 		bloomPulse = math.max(bloomPulse, 0.24)
+		if position then
+			spawnLocalBurst(
+				position + Vector3.new(0, 1.8, 0),
+				Color3.fromRGB(255, 224, 118),
+				Color3.fromRGB(255, 132, 28),
+				30,
+				26
+			)
+		end
 	elseif cue == "PlayerDowned" then
 		AtmosphereController.AddTrauma(0.85)
 		hitTintPulse = 1
+	elseif cue == "PlayerRevived" then
+		AtmosphereController.AddTrauma(0.16)
+		bloomPulse = math.max(bloomPulse, 0.24)
+		if position then
+			spawnLocalBurst(
+				position + Vector3.new(0, 1.5, 0),
+				Color3.fromRGB(255, 224, 118),
+				Color3.fromRGB(255, 164, 64),
+				26,
+				22
+			)
+		end
+	elseif cue == "WispBanished" then
+		AtmosphereController.AddTrauma(0.2)
+		bloomPulse = math.max(bloomPulse, 0.2)
+		if position then
+			spawnLocalBurst(
+				position,
+				Color3.fromRGB(140, 232, 255),
+				Color3.fromRGB(255, 212, 108),
+				30,
+				26
+			)
+		end
 	elseif cue == "StalkerWarn" then
 		AtmosphereController.AddTrauma(0.45)
 	elseif cue == "NightStarted" then
@@ -373,20 +515,72 @@ function AtmosphereController.Start()
 			)
 		end
 
-		-- Organic firelight flicker on Hearth & Square Brazier
+		-- Organic dual-frequency firelight flicker + live stylized FlameTongue animation
 		flickerScanAccum += clampedDt
 		if flickerScanAccum >= 2 then
 			flickerScanAccum = 0
 			ensureFireFlickerLights()
 		end
-		flickerSeed += clampedDt * 7.5
-		local flickerWave = 0.5 + 0.5 * math.noise(flickerSeed, 3.7)
+		flickerSeed += clampedDt * 6.5
+		local slowBreath = 0.5 + 0.5 * math.noise(flickerSeed * 0.45, 1.9)
+		local crackle = 0.5 + 0.5 * math.noise(flickerSeed * 1.9, 7.3)
+		local flickerWave = slowBreath * 0.62 + crackle * 0.38
 		for i = #flickerLights, 1, -1 do
 			local light = flickerLights[i]
 			if light.Parent == nil then
 				table.remove(flickerLights, i)
 			else
-				light.Brightness = 0.18 + flickerWave * 0.52
+				light.Brightness = 0.3 + flickerWave * 0.95
+			end
+		end
+		for i = #animatedFlames, 1, -1 do
+			local entry = animatedFlames[i]
+			if entry.Part.Parent == nil then
+				trackedFlames[entry.Part] = nil
+				table.remove(animatedFlames, i)
+			else
+				local nH = math.noise(flickerSeed * 1.15, entry.Phase)
+				local nSwayX = math.noise(flickerSeed * 0.9, entry.Phase + 11.4)
+				local nSwayZ = math.noise(flickerSeed * 0.9, entry.Phase + 23.7)
+				local hScale = 1.0 + nH * 0.28
+				local wScale = 1.0 - nH * 0.1
+				local newSize = Vector3.new(
+					entry.BaseSize.X * wScale,
+					entry.BaseSize.Y * hScale,
+					entry.BaseSize.Z * wScale
+				)
+				local yLift = (newSize.Y - entry.BaseSize.Y) * 0.42
+				entry.Part.Size = newSize
+				entry.Part.CFrame = entry.BaseCF
+					* CFrame.new(nSwayX * 0.14, yLift, nSwayZ * 0.14)
+					* CFrame.Angles(nSwayZ * 0.14, 0, -nSwayX * 0.14)
+			end
+		end
+		-- Gentle spin on the North Pole brass globe & slow heartbeat breath on the Beacon's Last Ember
+		for i = #spinningGlobes, 1, -1 do
+			local entry = spinningGlobes[i]
+			if entry.Part.Parent == nil then
+				trackedGlobes[entry.Part] = nil
+				table.remove(spinningGlobes, i)
+			else
+				entry.Part.CFrame = entry.Part.CFrame * CFrame.Angles(0, clampedDt * entry.Speed, 0)
+			end
+		end
+		if beaconEmberLight and beaconEmberLight.Parent then
+			beaconEmberLight.Brightness = 3.3 + math.sin(flickerSeed * 0.32) * 0.75
+		end
+		for i = #animatedAuroras, 1, -1 do
+			local ribbon = animatedAuroras[i]
+			if ribbon.Beam.Parent == nil then
+				trackedAuroras[ribbon.Beam] = nil
+				table.remove(animatedAuroras, i)
+			else
+				local wave = math.sin(flickerSeed * 0.14 + ribbon.Phase) * 16
+				local breath = 1 + math.sin(flickerSeed * 0.11 + ribbon.Phase * 1.4) * 0.14
+				ribbon.Beam.CurveSize0 = ribbon.BaseCurve0 + wave
+				ribbon.Beam.CurveSize1 = ribbon.BaseCurve1 - wave * 0.85
+				ribbon.Beam.Width0 = ribbon.BaseWidth0 * breath
+				ribbon.Beam.Width1 = ribbon.BaseWidth1 * breath
 			end
 		end
 

@@ -160,24 +160,29 @@ local StalkerService = customRequire(serverFolder:FindFirstChild("StalkerService
 HubBuilder.Build()
 local builtWorld = WorldBuilder.Build(false)
 
--- Spawn the Corrupted Nutcracker right in front of the Outpost Cabin for closeup critique
+-- Spawn the Corrupted Nutcracker right in front of the Outpost Cabin with predatory forward hunch
 StalkerService.SetActive(true, builtWorld.WorldFolder)
 local stalkerModel = builtWorld.WorldFolder:FindFirstChild("CorruptedNutcracker")
 if stalkerModel and stalkerModel:IsA("Model") then
 	stalkerModel:PivotTo(
 		roblox.CFrame.lookAt(roblox.Vector3.new(26, 4.5, -24), roblox.Vector3.new(0, 4.5, 0))
+			* roblox.CFrame.Angles(math.rad(-7), 0, 0)
 	)
 end
 
--- Serialize all BaseParts + Lights + Fires into preview/scene.json
+-- Serialize all BaseParts + Lights + Fires + Beams into preview/scene.json
 local parts: { any } = {}
 local lights: { any } = {}
+local beams: { any } = {}
 
 local function colorToArray(c: any): { number }
 	return { c.R, c.G, c.B }
 end
 
 local function shapeName(part: any): string
+	if string.sub(part.Name, 1, 12) == "FlameTongue_" then
+		return "Cone"
+	end
 	if part.ClassName == "WedgePart" then
 		return "Wedge"
 	elseif part.ClassName == "CornerWedgePart" then
@@ -212,7 +217,30 @@ end
 
 local function collectFolder(root: any, zoneName: string)
 	for _, desc in root:GetDescendants() do
-		if desc:IsA("BasePart") then
+		if desc.ClassName == "Beam" then
+			local att0 = desc.Attachment0
+			local att1 = desc.Attachment1
+			if att0 and att1 and att0.Parent and att1.Parent then
+				local p0 = att0.Parent.CFrame.Position
+				local p1 = att1.Parent.CFrame.Position
+				local cSeq = desc.Color
+				local kps = cSeq.Keypoints
+				local cA = if #kps >= 1 then kps[1].Value else roblox.Color3.fromRGB(72, 224, 198)
+				local cB = if #kps >= 2 then kps[#kps].Value else cA
+				table.insert(beams, {
+					zone = zoneName,
+					name = desc.Name,
+					p0 = { p0.X, p0.Y, p0.Z },
+					p1 = { p1.X, p1.Y, p1.Z },
+					curve0 = desc.CurveSize0 or 0,
+					curve1 = desc.CurveSize1 or 0,
+					width0 = desc.Width0 or 10,
+					width1 = desc.Width1 or 10,
+					colorA = colorToArray(cA),
+					colorB = colorToArray(cB),
+				})
+			end
+		elseif desc:IsA("BasePart") then
 			local transparency = desc.Transparency or 0
 			if transparency < 0.99 then
 				local px, py, pz, r00, r01, r02, r10, r11, r12, r20, r21, r22 =
@@ -240,6 +268,38 @@ local function collectFolder(root: any, zoneName: string)
 						brightness = child.Brightness or 1,
 						range = child.Range or 16,
 					})
+				elseif child.ClassName == "ParticleEmitter" and child.Name == "RisingEmbers" then
+					-- Stylized rising golden ember sparks previewing our ParticleEmitter stack
+					local p = desc.CFrame.Position
+					local sparks = {
+						{ -0.8, 2.4, 0.5, 0.16, 1.0, 0.88, 0.32 },
+						{ 0.9, 3.1, -0.4, 0.14, 1.0, 0.72, 0.18 },
+						{ -0.3, 4.0, -0.7, 0.15, 1.0, 0.84, 0.28 },
+						{ 0.5, 4.8, 0.6, 0.13, 1.0, 0.66, 0.14 },
+						{ -1.2, 3.6, -0.2, 0.14, 1.0, 0.78, 0.22 },
+						{ 1.1, 5.4, 0.2, 0.12, 1.0, 0.76, 0.2 },
+						{ -0.4, 6.2, 0.8, 0.11, 1.0, 0.64, 0.14 },
+						{ 0.3, 6.9, -0.5, 0.11, 1.0, 0.82, 0.26 },
+						{ 0.9, 7.6, 0.4, 0.10, 1.0, 0.68, 0.16 },
+						{ -0.9, 5.5, 0.9, 0.12, 1.0, 0.86, 0.3 },
+						{ 0.1, 2.8, 1.1, 0.15, 1.0, 0.74, 0.2 },
+						{ -0.6, 7.2, -0.3, 0.10, 1.0, 0.62, 0.12 },
+					}
+					for idx, sp in sparks do
+						local spCF = roblox.CFrame.new(p.X + sp[1], p.Y + sp[2], p.Z + sp[3])
+						local sx, sy, sz, r00, r01, r02, r10, r11, r12, r20, r21, r22 =
+							spCF:GetComponents()
+						table.insert(parts, {
+							zone = zoneName,
+							name = `EmberSpark_{idx}`,
+							shape = "Ball",
+							material = "Neon",
+							color = { sp[5], sp[6], sp[7] },
+							transparency = 0.05,
+							size = { sp[4], sp[4], sp[4] },
+							cf = { sx, sy, sz, r00, r01, r02, r10, r11, r12, r20, r21, r22 },
+						})
+					end
 				elseif child.ClassName == "Fire" then
 					local p = desc.CFrame.Position
 					-- Tapered angled cone flame tongues standing in for Roblox's Fire particle
@@ -302,6 +362,7 @@ local payload = {
 	lightCount = #lights,
 	parts = parts,
 	lights = lights,
+	beams = beams,
 }
 
 fs.writeFile("preview/scene.json", serde.encode("json", payload))

@@ -1,6 +1,6 @@
 # 02 — Art, Atmosphere, Audio & Vibe Bible
 
-> **Audience:** Technical artists, UI designers, sound designers, and any AI running a **`VIBE PASS`** or implementing visuals/UI/VFX. This is the visual law of *12 Nights at the North Pole*.
+> **Audience:** Technical artists, UI designers, sound designers, and any AI running a **`VIBE PASS`** or implementing visuals/UI/VFX. This is the visual law of *12 Nights At The North Pole*.
 
 ---
 

@@ -1,5 +1,5 @@
 --!strict
--- Authoritative core game loop for 12 Nights at the North Pole.
+-- Authoritative core game loop for 12 Nights At The North Pole.
 -- Manages the Hearthside muster (Lobby), Night 1..12 Day/Night phases, Hearth Fire, Player Warmth,
 -- Lanterns, Feeding, and Win/Loss -> back to the Hearthside.
 -- Only ENROLLED scouts take part: in an expedition server that's everyone; in a Studio hub that
@@ -22,6 +22,7 @@ local GatheringService = require(script.Parent.GatheringService)
 local LeaderboardStore = require(script.Parent.LeaderboardStore)
 local LobbyService = require(script.Parent.LobbyService)
 local StalkerService = require(script.Parent.StalkerService)
+local WispService = require(script.Parent.WispService)
 local WorldBuilder = require(script.Parent.WorldBuilder)
 
 type PlayerRecord = {
@@ -30,8 +31,14 @@ type PlayerRecord = {
 	LanternOn: boolean,
 	InSafeZone: boolean,
 	IsDowned: boolean,
+	ZoneName: string,
+	StalkerGraceUntil: number,
 	LastLanternToggle: number,
 	LastFeedAttempt: number,
+	LastReviveAttempt: number,
+	RevivePrompt: ProximityPrompt?,
+	ReviveConn: RBXScriptConnection?,
+	DownedHighlight: Highlight?,
 	Cleanups: { () -> () },
 	LanternLights: { Light },
 }
@@ -179,6 +186,117 @@ local function applyDownedMovement(player: Player, downed: boolean)
 	end
 end
 
+local function clearReviveArtifacts(record: PlayerRecord)
+	if record.ReviveConn then
+		record.ReviveConn:Disconnect()
+		record.ReviveConn = nil
+	end
+	if record.RevivePrompt then
+		record.RevivePrompt:Destroy()
+		record.RevivePrompt = nil
+	end
+	if record.DownedHighlight then
+		record.DownedHighlight:Destroy()
+		record.DownedHighlight = nil
+	end
+end
+
+local setDownedState: (player: Player, record: PlayerRecord, downed: boolean) -> ()
+local syncAllPlayers: () -> ()
+
+local function handleReviveAttempt(reviver: Player, target: Player)
+	local reviverRec = playerRecords[reviver]
+	local targetRec = playerRecords[target]
+	if not reviverRec or not targetRec then
+		return
+	end
+
+	local now = os.clock()
+	if now - reviverRec.LastReviveAttempt < Config.ReviveCooldown then
+		return
+	end
+	reviverRec.LastReviveAttempt = now
+
+	local reviverChar = reviver.Character
+	local targetChar = target.Character
+	local reviverHrp = if reviverChar then reviverChar:FindFirstChild("HumanoidRootPart") else nil
+	local targetHrp = if targetChar then targetChar:FindFirstChild("HumanoidRootPart") else nil
+	if
+		not reviverHrp
+		or not reviverHrp:IsA("BasePart")
+		or not targetHrp
+		or not targetHrp:IsA("BasePart")
+	then
+		return
+	end
+
+	local dist = (reviverHrp.Position - targetHrp.Position).Magnitude
+	local check = SurvivalMath.ValidateRevive(
+		phase,
+		reviver == target,
+		reviverRec.IsDowned,
+		targetRec.IsDowned,
+		dist,
+		Config.ReviveDistance + 4
+	)
+	if not check.Ok then
+		return
+	end
+
+	targetRec.Warmth = math.max(targetRec.Warmth, Config.ReviveWarmthRestore)
+	targetRec.StalkerGraceUntil = now + Config.ReviveGraceSeconds
+	setDownedState(target, targetRec, false)
+
+	DataService.AddBells(reviver, Config.ReviveBellReward)
+	fireVfx(nil, "PlayerRevived", targetHrp.Position)
+	fireToast(
+		nil,
+		`{reviver.DisplayName} warmed up {target.DisplayName} in the snow! (+{Config.ReviveBellReward} Bells)`
+	)
+	syncAllPlayers()
+end
+
+setDownedState = function(player: Player, record: PlayerRecord, downed: boolean)
+	record.IsDowned = downed
+	applyDownedMovement(player, downed)
+	applyLanternVisuals(record)
+	clearReviveArtifacts(record)
+
+	if not downed then
+		return
+	end
+
+	local character = player.Character
+	local hrp = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if not character or not hrp or not hrp:IsA("BasePart") then
+		return
+	end
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "ReviveScoutPrompt"
+	prompt.ActionText = "Warm Up Friend"
+	prompt.ObjectText = player.DisplayName
+	prompt.HoldDuration = Config.ReviveHoldDuration
+	prompt.MaxActivationDistance = Config.ReviveDistance
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = hrp
+
+	local highlight = Instance.new("Highlight")
+	highlight.Name = "FrozenScoutBeacon"
+	highlight.FillColor = Color3.fromRGB(96, 202, 255)
+	highlight.FillTransparency = 0.58
+	highlight.OutlineColor = Color3.fromRGB(214, 242, 255)
+	highlight.OutlineTransparency = 0.1
+	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	highlight.Parent = character
+
+	record.RevivePrompt = prompt
+	record.DownedHighlight = highlight
+	record.ReviveConn = prompt.Triggered:Connect(function(reviver: Player)
+		handleReviveAttempt(reviver, player)
+	end)
+end
+
 local function buildPayloadFor(player: Player, record: PlayerRecord): Types.SyncPayload
 	local readyCount, scoutCount = LobbyService.GetMuster()
 	local departure = LobbyService.GetCountdown()
@@ -189,6 +307,23 @@ local function buildPayloadFor(player: Player, record: PlayerRecord): Types.Sync
 	if hrp and hrp:IsA("BasePart") then
 		stalkerDist = StalkerService.GetDistanceTo(hrp.Position)
 	end
+
+	local downedCount = 0
+	for _, rec in playerRecords do
+		if rec.IsDowned then
+			downedCount += 1
+		end
+	end
+	local activeWisps, wispsDraining = WispService.GetCounts()
+	local beaconCharge = SurvivalMath.ComputeBeaconCharge(
+		phase,
+		nightNumber,
+		Config.MaxNights,
+		phaseTimeLeft,
+		phaseDuration,
+		hearthFire,
+		Config.BeaconMinHearthFire
+	)
 
 	return {
 		World = {
@@ -201,6 +336,10 @@ local function buildPayloadFor(player: Player, record: PlayerRecord): Types.Sync
 			MaxHearthFire = Config.MaxHearthFire,
 			StalkerActive = StalkerService.IsActive(),
 			StalkerDistance = stalkerDist,
+			DownedCount = downedCount,
+			ActiveWisps = activeWisps,
+			WispsDraining = wispsDraining,
+			BeaconCharge = beaconCharge,
 			ReadyCount = readyCount,
 			ScoutCount = scoutCount,
 			DepartureCountdownActive = departure ~= nil,
@@ -215,6 +354,7 @@ local function buildPayloadFor(player: Player, record: PlayerRecord): Types.Sync
 			InSafeZone = record.InSafeZone,
 			IsDowned = record.IsDowned,
 			IsReady = LobbyService.IsReady(player),
+			ZoneName = record.ZoneName,
 		},
 	}
 end
@@ -230,7 +370,7 @@ local function syncPlayer(player: Player)
 	remotes.StateSync:FireClient(player, buildPayloadFor(player, record))
 end
 
-local function syncAllPlayers()
+syncAllPlayers = function()
 	for player in playerRecords do
 		syncPlayer(player)
 	end
@@ -241,14 +381,40 @@ local function updateHearthVisuals()
 		return
 	end
 	local ratio = SurvivalMath.Clamp(hearthFire / Config.MaxHearthFire, 0, 1)
-	world.HearthLight.Brightness = 0.45 + ratio * 3.8
-	world.HearthLight.Range = 16 + ratio * 44
+	world.HearthLight.Brightness = 0.55 + ratio * 4.85
+	world.HearthLight.Range = 18 + ratio * 46
 	world.HearthFire.Enabled = ratio > 0.04
 	world.HearthFire.Size = 2 + ratio * 7.5
 	world.HearthEmbers.Rate = math.floor(ratio * 24)
 	world.SafeRingPart.Transparency = if hearthFire >= Config.MinHearthFireForSafeRepel
-		then 0.89 + (1 - ratio) * 0.07
-		else 0.98
+		then 0.94 + (1 - ratio) * 0.04
+		else 0.99
+
+	-- Night 12 Sky-Beacon Finale + Victory Aurora Pillar
+	local charge = SurvivalMath.ComputeBeaconCharge(
+		phase,
+		nightNumber,
+		Config.MaxNights,
+		phaseTimeLeft,
+		phaseDuration,
+		hearthFire,
+		Config.BeaconMinHearthFire
+	)
+	if charge > 0.01 then
+		local beamWidth = if phase == "Victory" then 7.2 else 2.2 + charge * 4.0
+		world.SkyBeaconBeam.Size = Vector3.new(260, beamWidth, beamWidth)
+		world.SkyBeaconBeam.Transparency = if phase == "Victory"
+			then 0.14
+			else math.clamp(0.72 - charge * 0.52, 0.18, 0.72)
+		world.SkyBeaconCore.Transparency = 0.05
+		world.SkyBeaconLight.Brightness = 2.0 + charge * 5.0
+		world.SkyBeaconLight.Range = 28 + charge * 36
+	else
+		world.SkyBeaconBeam.Transparency = 1
+		world.SkyBeaconCore.Transparency = 0.32
+		world.SkyBeaconLight.Brightness = 0.85
+		world.SkyBeaconLight.Range = 20
+	end
 end
 
 local function flatDistanceFromHearth(position: Vector3): number
@@ -331,11 +497,11 @@ local function resetScoutsForCabin()
 	for player, record in playerRecords do
 		record.Warmth = Config.StartingWarmth
 		record.CarryFuel = 0
-		record.IsDowned = false
 		record.LanternOn = true
 		record.InSafeZone = true
-		applyDownedMovement(player, false)
-		applyLanternVisuals(record)
+		record.ZoneName = "OUTPOST CABIN"
+		record.StalkerGraceUntil = 0
+		setDownedState(player, record, false)
 	end
 end
 
@@ -352,6 +518,7 @@ local function enterLobby()
 		StalkerService.SetActive(false, world.WorldFolder)
 		world.FeedPrompt.Enabled = false
 	end
+	WispService.Reset()
 	GatheringService.ResetAll()
 	GatheringService.SetEnabled(false)
 
@@ -381,6 +548,7 @@ local function startNewRun()
 		StalkerService.SetActive(false, world.WorldFolder)
 		world.FeedPrompt.Enabled = true
 	end
+	WispService.Reset()
 	GatheringService.ResetAll()
 	GatheringService.SetEnabled(true)
 
@@ -407,17 +575,30 @@ function SurvivalService.Enroll(player: Player, autoReady: boolean)
 		LanternOn = true,
 		InSafeZone = true,
 		IsDowned = false,
+		ZoneName = "OUTPOST CABIN",
+		StalkerGraceUntil = 0,
 		LastLanternToggle = 0,
 		LastFeedAttempt = 0,
+		LastReviveAttempt = 0,
+		RevivePrompt = nil,
+		ReviveConn = nil,
+		DownedHighlight = nil,
 		Cleanups = {},
 		LanternLights = {},
 	}
 	playerRecords[player] = record
 
+	local saved = DataService.GetData(player)
+	if saved and saved.BestNight > bestExpeditionNights then
+		bestExpeditionNights = saved.BestNight
+		refreshTally()
+	end
+
 	local sharedWithHub = hostOptions ~= nil and hostOptions.SharedWithHub
 	local charAddedConn = player.CharacterAdded:Connect(function(character: Model)
 		record.Warmth = Config.StartingWarmth
-		record.IsDowned = false
+		record.StalkerGraceUntil = 0
+		setDownedState(player, record, false)
 		if sharedWithHub then
 			-- This server spawns players in Workshop Square; respawning scouts belong at the Hearth
 			task.defer(function()
@@ -427,7 +608,6 @@ function SurvivalService.Enroll(player: Player, autoReady: boolean)
 			end)
 		end
 		task.spawn(attachLanternToCharacter, player, character)
-		applyDownedMovement(player, false)
 		syncPlayer(player)
 	end)
 	table.insert(record.Cleanups, function()
@@ -436,11 +616,13 @@ function SurvivalService.Enroll(player: Player, autoReady: boolean)
 
 	local charRemovingConn = player.CharacterRemoving:Connect(function()
 		table.clear(record.LanternLights)
+		clearReviveArtifacts(record)
 	end)
 	table.insert(record.Cleanups, function()
 		charRemovingConn:Disconnect()
 	end)
 	table.insert(record.Cleanups, function()
+		clearReviveArtifacts(record)
 		for _, light in record.LanternLights do
 			light:Destroy()
 		end
@@ -494,6 +676,7 @@ function SurvivalService.Release(player: Player)
 		applyDownedMovement(player, false)
 	end
 	StalkerService.ClearPlayer(player)
+	WispService.ClearPlayer(player)
 	LobbyService.ClearPlayer(player)
 end
 
@@ -604,11 +787,24 @@ local function stepPhaseTransition()
 		phaseTimeLeft = Config.NightDurationSeconds
 		StalkerService.SetActive(true, world.WorldFolder)
 		fireVfx(nil, "NightStarted", Config.HearthPosition)
-		fireToast(
-			nil,
-			`BLIZZARD NIGHT {nightNumber} / {Config.MaxNights} — Stay in the firelight! The Nutcracker hunts.`
-		)
+		if nightNumber >= Config.MaxNights then
+			fireToast(
+				nil,
+				"FINAL NIGHT 12 / 12 — Keep the Hearth above 50% to charge the Sky-Beacon and guide Santa home!"
+			)
+		elseif nightNumber == Config.WispStartNight then
+			fireToast(
+				nil,
+				`BLIZZARD NIGHT {nightNumber} / {Config.MaxNights} — Frost Wisps approach! Banish them before they drain the Hearth!`
+			)
+		else
+			fireToast(
+				nil,
+				`BLIZZARD NIGHT {nightNumber} / {Config.MaxNights} — Stay in the firelight! The Nutcracker hunts.`
+			)
+		end
 	elseif phase == "Night" then
+		WispService.Reset()
 		if nightNumber >= Config.MaxNights then
 			recordExpeditionResult(true)
 			phase = "Victory"
@@ -616,23 +812,34 @@ local function stepPhaseTransition()
 			phaseTimeLeft = Config.IntermissionSeconds
 			StalkerService.SetActive(false, world.WorldFolder)
 			for scout in playerRecords do
-				DataService.AddBells(scout, 250)
+				DataService.AddBells(scout, Config.VictoryBonusBells)
 			end
+			updateHearthVisuals()
 			fireVfx(nil, "Victory", Config.HearthPosition)
 			fireToast(
 				nil,
-				"SANTA RESCUED! You survived all 12 Nights at the North Pole! (+250 Bells)"
+				`SANTA RESCUED! The Sky-Beacon pierced the storm! (+{Config.VictoryBonusBells} Bells)`
 			)
 		else
+			local survivedNight = nightNumber
+			local dawnBonus = SurvivalMath.ComputeNightBonus(
+				survivedNight,
+				Config.NightBonusBaseBells,
+				Config.NightBonusPerNightBells
+			)
+			for scout in playerRecords do
+				DataService.AddBells(scout, dawnBonus)
+			end
 			nightNumber += 1
 			phase = "Day"
 			phaseDuration = Config.DayDurationSeconds
 			phaseTimeLeft = Config.DayDurationSeconds
 			StalkerService.SetActive(false, world.WorldFolder)
+			updateHearthVisuals()
 			fireVfx(nil, "DayStarted", Config.HearthPosition)
 			fireToast(
 				nil,
-				`DAWN OF NIGHT {nightNumber} / {Config.MaxNights} — The storm clears. Gather more fuel!`
+				`DAWN OF NIGHT {nightNumber} / {Config.MaxNights} — Survived Night {survivedNight}! (+{dawnBonus} Bells)`
 			)
 		end
 	elseif phase == "Victory" or phase == "Defeat" then
@@ -643,15 +850,27 @@ local function stepPhaseTransition()
 	syncAllPlayers()
 end
 
-local function updateSafeZone(player: Player, record: PlayerRecord): BasePart?
+local function updateSafeZone(player: Player, record: PlayerRecord): (BasePart?, number)
 	local character = player.Character
 	local hrp = if character then character:FindFirstChild("HumanoidRootPart") else nil
 	if hrp and hrp:IsA("BasePart") then
-		record.InSafeZone = flatDistanceFromHearth(hrp.Position) <= Config.SafeZoneRadius
-		return hrp
+		local dist = flatDistanceFromHearth(hrp.Position)
+		record.InSafeZone = dist <= Config.SafeZoneRadius
+		local zoneName, coldMult = SurvivalMath.GetZoneInfo(
+			dist,
+			Config.SafeZoneRadius,
+			Config.LanternTrailOuterRadius,
+			Config.WhisperingPinesOuterRadius,
+			Config.CoalHollowsOuterRadius,
+			Config.CoalHollowsColdMultiplier,
+			Config.WreckageRimColdMultiplier
+		)
+		record.ZoneName = zoneName
+		return hrp, coldMult
 	end
 	record.InSafeZone = true
-	return nil
+	record.ZoneName = "OUTPOST CABIN"
+	return nil, 1
 end
 
 -- Hearthside muster: no hearth drain, no Stalker, no freezing. Scouts thaw by the fire and
@@ -712,7 +931,8 @@ local function onHeartbeat(dt: number)
 
 	local isNight = phase == "Night"
 
-	-- 1. Step Hearth Fire
+	-- 1. Step Frost Wisps (Night 4+) & Hearth Fire
+	local wispDrain = WispService.Step(clampedDt, nightNumber, isNight)
 	hearthFire = SurvivalMath.StepHearthFire({
 		CurrentFire = hearthFire,
 		MaxFire = Config.MaxHearthFire,
@@ -722,6 +942,7 @@ local function onHeartbeat(dt: number)
 		BaseDrainDay = Config.BaseHearthDrainDay,
 		BaseDrainNight = Config.BaseHearthDrainNight,
 		DrainPerNightScale = Config.HearthDrainPerNightScale,
+		ExtraDrainPerSec = wispDrain,
 	})
 	updateHearthVisuals()
 
@@ -730,13 +951,13 @@ local function onHeartbeat(dt: number)
 		StalkerService.SetActive(true, world.WorldFolder)
 	end
 
-	-- 2. Step each player's safe-zone status & body warmth
+	-- 2. Step each player's safe-zone status, risk-ring cold & body warmth
 	local totalPlayers = 0
 	local downedPlayers = 0
 
 	for player, record in playerRecords do
 		totalPlayers += 1
-		local hrp = updateSafeZone(player, record)
+		local hrp, zoneColdMult = updateSafeZone(player, record)
 
 		if not record.IsDowned then
 			local perks = perksFor(player)
@@ -754,23 +975,25 @@ local function onHeartbeat(dt: number)
 				NightDrainPerSec = Config.WarmthDrainNightPerSec,
 				LanternDrainMultiplier = perks.LanternDrain,
 				ColdDrainMultiplier = perks.ColdDrain,
+				ZoneColdMultiplier = zoneColdMult,
 			})
 
 			if record.Warmth <= 0 then
-				record.IsDowned = true
-				applyDownedMovement(player, true)
-				applyLanternVisuals(record)
+				setDownedState(player, record, true)
 				fireVfx(player, "PlayerDowned", if hrp then hrp.Position else nil)
-				fireToast(player, "FROZEN SOLID! Crawl to the lit Hearth to thaw out!")
+				fireToast(
+					player,
+					"FROZEN SOLID! Crawl to the lit Hearth — or let a teammate warm you up!"
+				)
 			end
 		else
 			-- Allow thawing if a downed player manages to reach a lit hearth
 			if record.InSafeZone and hearthFire >= Config.MinHearthFireForSafeRepel then
 				record.Warmth = math.min(Config.MaxWarmth, record.Warmth + 12 * clampedDt)
 				if record.Warmth >= 35 then
-					record.IsDowned = false
-					applyDownedMovement(player, false)
-					applyLanternVisuals(record)
+					record.StalkerGraceUntil = os.clock() + Config.ReviveGraceSeconds
+					setDownedState(player, record, false)
+					fireVfx(player, "PlayerRevived", if hrp then hrp.Position else nil)
 					fireToast(player, "Thawed out by the Hearth! Back in the fight!")
 				end
 			end
@@ -782,6 +1005,7 @@ local function onHeartbeat(dt: number)
 	end
 
 	-- 3. Step Stalker AI
+	local nowClock = os.clock()
 	StalkerService.Step(clampedDt, {
 		GetNightNumber = function()
 			return nightNumber
@@ -793,6 +1017,10 @@ local function onHeartbeat(dt: number)
 			local rec = playerRecords[p]
 			return rec == nil or rec.IsDowned
 		end,
+		CanTargetPlayer = function(p: Player)
+			local rec = playerRecords[p]
+			return rec ~= nil and nowClock >= rec.StalkerGraceUntil
+		end,
 		OnPlayerStruck = function(p: Player)
 			local rec = playerRecords[p]
 			if not rec or rec.IsDowned then
@@ -802,9 +1030,7 @@ local function onHeartbeat(dt: number)
 			fireVfx(p, "PlayerDowned", nil)
 			fireToast(p, "THE NUTCRACKER STRUCK YOU! Run back to the firelight!")
 			if rec.Warmth <= 0 then
-				rec.IsDowned = true
-				applyDownedMovement(p, true)
-				applyLanternVisuals(rec)
+				setDownedState(p, rec, true)
 			end
 			syncPlayer(p)
 		end,
@@ -823,6 +1049,8 @@ local function onHeartbeat(dt: number)
 		phaseDuration = Config.IntermissionSeconds
 		phaseTimeLeft = Config.IntermissionSeconds
 		StalkerService.SetActive(false, world.WorldFolder)
+		WispService.Reset()
+		updateHearthVisuals()
 		fireVfx(nil, "Defeat", Config.HearthPosition)
 		local reason = if hearthFire <= 0
 			then "THE HEARTH WENT OUT! The North Pole froze over."
@@ -857,6 +1085,30 @@ function SurvivalService.Start()
 	assert(world ~= nil and remotes ~= nil, "SurvivalService.Init must be called before Start")
 
 	GatheringService.Start(world.NodesFolder, handleHarvestAttempt)
+	WispService.Start(world.WorldFolder, {
+		CanBanish = function(player: Player)
+			local rec = playerRecords[player]
+			return phase == "Night" and rec ~= nil and not rec.IsDowned
+		end,
+		OnBanished = function(player: Player, position: Vector3)
+			hearthFire = SurvivalMath.Clamp(
+				hearthFire + Config.WispBanishFireRestore,
+				0,
+				Config.MaxHearthFire
+			)
+			DataService.AddBells(player, Config.WispBanishBellReward)
+			updateHearthVisuals()
+			if world then
+				world.HearthEmbers:Emit(14)
+			end
+			fireVfx(nil, "WispBanished", position)
+			fireToast(
+				nil,
+				`{player.DisplayName} banished a Frost Wisp! (+{Config.WispBanishFireRestore}% Fire, +{Config.WispBanishBellReward} Bells)`
+			)
+			syncAllPlayers()
+		end,
+	})
 	world.FeedPrompt.Triggered:Connect(handleFeedHearth)
 
 	LobbyService.Start(world.Hearthside, {
@@ -957,11 +1209,16 @@ function SurvivalService.Start()
 	end)
 
 	-- Profiles can finish loading after a scout arrives (or change mid-run): refresh the carried
-	-- lantern's colour/range from the equipped style + Enchanted Lantern tier, then re-sync.
+	-- lantern's colour/range from the equipped style + Enchanted Lantern tier, seed Tally best, then re-sync.
 	DataService.OnChanged(function(player: Player)
 		local record = playerRecords[player]
 		if not record then
 			return
+		end
+		local saved = DataService.GetData(player)
+		if saved and saved.BestNight > bestExpeditionNights then
+			bestExpeditionNights = saved.BestNight
+			refreshTally()
 		end
 		local perks = perksFor(player)
 		for _, light in record.LanternLights do

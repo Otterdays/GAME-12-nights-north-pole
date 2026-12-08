@@ -1,11 +1,11 @@
-# AGENTS.md — Senior Director Briefing for *12 Nights at the North Pole*
+# AGENTS.md — Senior Director Briefing for *12 Nights At The North Pole*
 
 > **Read this first.** This file is the universal onboarding brief for **any AI model or coding agent** (Antigravity, Claude, Codex/GPT, Gemini, DeepSeek, Qwen, Kimi, Cursor, Windsurf) and any human developer or artist working on this project.
 
 ---
 
 ## 1. Project North Star
-- **Game:** *12 Nights at the North Pole* (Roblox — Co-op Atmospheric Blizzard Survival & Extraction, 1–6 players).
+- **Game:** *12 Nights At The North Pole* (Roblox — Co-op Atmospheric Blizzard Survival & Extraction, 1–6 players).
 - **Elevator Pitch:** Santa vanished, the North Pole went dark, and an Endless Blizzard swallowed the valley. Players huddle around the last glowing **Outpost Hearth**, venture out in arctic Twilight to scavenge pine logs, enchanted coal, and fallen presents across concentric risk rings, and race back before Blizzard Night—when the **Corrupted Nutcracker** stalks anyone caught outside the firelight. Survive **12 escalating Nights** to ignite the Sky-Beacon and rescue Santa.
 - **Structure:** players spawn in the **Workshop Square** hub (shops, Sled Docks, Hall of Lanterns); Sled Docks send parties to reserved **Outpost expedition** servers of the same place (see `docs/03` §2 Server Topology).
 - **Commercial Goal:** Ship a studio-grade, high-retention holiday experience capturing December discovery + Dec 24–Jan 5 gift-card spending via fair, social monetization (*Self-Revive*, *Server-Wide Santa's Supply Drop*, *Starter Classes*, *VIP*), built on a winter-survival chassis that survives past Christmas into Chapter 2.

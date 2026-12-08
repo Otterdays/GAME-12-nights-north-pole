@@ -1,4 +1,4 @@
-# 12 Nights at the North Pole — Vertical-Slice PRD
+# 12 Nights At The North Pole — Vertical-Slice PRD
 
 ## 1. High Concept & Target Window
 - **Genre:** Co-op Atmospheric Blizzard Survival & Extraction (1–6 players)
