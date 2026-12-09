@@ -176,6 +176,27 @@
   - **6. Corrupted Nutcracker:** `8.6 / 10` — Extended tattered crimson coat tails with brass hem trim, tarnished clockwork winding key on back, frost-crusted epaulettes, predatory forward lean pose, and richer multi-ridged Alpine backdrop with Crashed Sleigh survivor glow in the mist.
 - **Game Flow Upgrades Landed:** Co-op teammate revive (`Hold 2.5s — Warm Up Friend` + icy `Highlight` beacon + `3.5s` Stalker grace + `+15 Bells`), Night 4+ Frost Wisps (`WispService.luau` siphoning Hearth fire until banished for `+6%` Fire & `+18 Bells`), Night 12 Sky-Beacon charge beam + super-blizzard Finale preset, Dawn survival Bell bonuses (`15 + (N-1)*5`), concentric Ring cold scaling (`Coal Hollows 1.2x`, `Wreckage Rim 1.38x`) + HUD zone compass & threat/co-op alert pill, multi-part stylized resource nodes, and persistent Night Tally best seeded from `DataService`. All checks passing (`20/20` Lune tests).
 
+### Pass 4C — Corrupted Nutcracker Articulated Rig & Lunge AI Overhaul (2026-12-07)
+- **Scope:** Full visual resculpt, articulated CFrame clockwork animation, and telegraphed `Prowl / Hunt / Windup / Lunge / Recoil` AI for the **Corrupted Nutcracker** (`Shot 6`).
+- **Files updated:** `src/server/StalkerService.luau`, `src/shared/SurvivalMath.luau`, `src/shared/Config.luau`, `scripts/test.luau`, `scripts/export_scene.luau`, `scripts/render_scene.py`.
+- **Self-Rating (Shot 6 after Blender Cycles verification):**
+  - **6. Corrupted Nutcracker:** `9.4 / 10` — Seamless articulated shoulder-elbow-forearm-cuff sleeves, frosted ceremonial brass-hilted sabre with glowing `#FF2A55` fuller vein & ice tip, articulated reaching wooden claw hand, pulsing crimson clockwork heart-core behind brass chest frogs, razor-sharp angry slitted eyes, swept curled mustache + hinged lower jaw with upper/lower carved teeth, 8-pointed star cockade + braided gold V-cords + 3-tier feathered crimson plume, frost crystals bursting from left epaulette & Shako, fringed brass epaulettes, split crimson coat tails, spinning back winding key, and dynamic mid-stride hunt pose.
+- **Verification:** `stylua`, `selene` (0 warnings), `luau-lsp analyze` (0 errors), `21/21` Lune tests passing, `rojo build` green.
+
+### Pass 4D — Corrupted Nutcracker 14-Bone Motor6D Rig & 60+ FPS Client Life (2026-12-09)
+- **Scope:** Upgraded the Corrupted Nutcracker from server-side rigid part updates to a **14-bone hierarchical `Motor6D` rig** driven at 60+ FPS on every client (`StalkerAnimator.luau`) via a shared pure-kinematics solver (`StalkerPose.luau`).
+- **Files updated:** `src/shared/StalkerPose.luau` (new), `src/client/StalkerAnimator.luau` (new), `src/server/StalkerService.luau`, `src/client/init.client.luau`, `scripts/test.luau`, `scripts/export_scene.luau`.
+- **Self-Rating (Shot 6 after Blender Cycles verification):**
+  - **6. Corrupted Nutcracker:** `9.6 / 10` — Full 2-joint knee bend & elbow flex, counter-twisting torso + leaning stride, independent secondary plume & billowing coat-tail bones, live head-tracking + uncanny mechanical doll head-snaps, asymmetric snap-clack jaw + curling `FrostBreath` emitter, mechanical 45° spring-detent ratcheting brass winding key, boot-stomp snow-kick bursts + proximity micro-thud, and a crimson-to-frost `SabreTrail` during `Windup` & `Lunge`.
+- **Verification:** `stylua`, `selene` (0 errors/warnings), `luau-lsp analyze` (0 errors), `22/22` Lune tests passing, `rojo build` green.
+
+### Pass 4E — 5x Corrupted Nutcracker: 24-Bone Spring Physics & Masterwork Sculpt (2026-12-09)
+- **Scope:** Full 5x visual craft & animation overhaul of the **Corrupted Nutcracker** (`Shots 6 & 8`) into a 24-bone hierarchical `Motor6D` rig with real second-order damped spring physics and 360° storytelling silhouette.
+- **Files updated:** `src/shared/StalkerPose.luau`, `src/server/StalkerService.luau`, `src/client/StalkerAnimator.luau`, `src/client/AudioController.luau`, `scripts/test.luau`, `scripts/render_scene.py`.
+- **Self-Rating (Shots 6 & 8 after Blender Cycles verification):**
+  - **6. Corrupted Nutcracker (Front Hero) & 8. Back 3/4:** `9.8 / 10` — Billowing dark-crimson winter officer cape with fur mantle & gold edge trim framing the ratcheting brass winding key, live counter-rotating 6-tooth brass chest gear over the pulsing crimson heart, expressive animated wooden eyebrows (`BrowL`/`BrowR`), classic nutcracker back-of-head `JawLever` synced to the 5-tooth clacking jaw, porcelain cheek fracture cracks, carved ivory sideburns & temple curls, white-hot eye pupils with `#FF2A55` ember wisps, 5-tier spring-damped crimson plume + swinging gold Shako tassel, 4-finger clutching frost-claw hand (`LeftWrist`/`LeftFingers`), wrist-snapping basket-hilted frosted sabre with twin ricasso ice shards & slash `Trail`/`SabreFrostSparks`, waist tassels, and brass-studded rowel-spurred boots.
+- **Verification:** `stylua`, `selene` (0 errors/warnings), `luau-lsp analyze` (0 errors), `22/22` Lune tests passing (covering `StepSpring`, `StepEvents`, brow/finger/wrist poses), `rojo build` green.
+
 ### Pass 4B — Spawn Center Theme & Outward Alpine/Forest Boundary (2026-12-07)
 - **Scope:** Elevated the central Hearth Court feel/theme and expanded the mountain & evergreen boundary **outward** (keeping the inner plaza spacious).
 - **Files updated:** `src/server/HubBuilder.luau`, `src/server/HubService.luau`.

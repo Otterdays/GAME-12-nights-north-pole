@@ -680,9 +680,9 @@ def main() -> None:
         (
             "06_nutcracker",
             "6. Corrupted Nutcracker",
-            [19.0, 4.6, -4.5],
-            [26.0, 5.9, -24.0],
-            62.0,
+            [17.5, 5.4, -2.0],
+            [26.0, 6.4, -24.0],
+            64.0,
             "blizzard_night",
             True,
         ),
@@ -697,6 +697,15 @@ def main() -> None:
             58.0,
             "twilight",
             False,
+        ),
+        (
+            "08_nutcracker_back",
+            "8. Corrupted Nutcracker Back 3/4",
+            [35.0, 7.0, -33.0],
+            [26.0, 5.8, -24.0],
+            66.0,
+            "blizzard_night",
+            True,
         ),
     ]
 

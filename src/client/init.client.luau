@@ -19,6 +19,7 @@ local AudioController = require(script.AudioController)
 local HubHudController = require(script.HubHudController)
 local HudController = require(script.HudController)
 local ShopController = require(script.ShopController)
+local StalkerAnimator = require(script.StalkerAnimator)
 local UiKit = require(script.UiKit)
 
 local remotes = Net.Get()
@@ -58,6 +59,7 @@ ShopController.Init({
 })
 AtmosphereController.Start()
 AudioController.Start()
+StalkerAnimator.Start()
 
 -- Matching loading screen for sled teleports (shown by Roblox during the transfer, and
 -- picked back up on arrival so the hand-off feels like one continuous sled ride).

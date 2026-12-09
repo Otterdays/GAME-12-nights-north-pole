@@ -160,15 +160,11 @@ local StalkerService = customRequire(serverFolder:FindFirstChild("StalkerService
 HubBuilder.Build()
 local builtWorld = WorldBuilder.Build(false)
 
--- Spawn the Corrupted Nutcracker right in front of the Outpost Cabin with predatory forward hunch
+-- Spawn the Corrupted Nutcracker right in front of the Outpost Cabin in articulated 14-bone Hunt stride
 StalkerService.SetActive(true, builtWorld.WorldFolder)
-local stalkerModel = builtWorld.WorldFolder:FindFirstChild("CorruptedNutcracker")
-if stalkerModel and stalkerModel:IsA("Model") then
-	stalkerModel:PivotTo(
-		roblox.CFrame.lookAt(roblox.Vector3.new(26, 4.5, -24), roblox.Vector3.new(0, 4.5, 0))
-			* roblox.CFrame.Angles(math.rad(-7), 0, 0)
-	)
-end
+StalkerService.PoseAt(
+	roblox.CFrame.lookAt(roblox.Vector3.new(26, 4.55, -24), roblox.Vector3.new(0, 4.55, 0))
+)
 
 -- Serialize all BaseParts + Lights + Fires + Beams into preview/scene.json
 local parts: { any } = {}

@@ -250,4 +250,14 @@ function AudioController.PlayUiClick()
 	playOneShot(Config.Audio.Ids.UiClick, uiGroup, 0.55, 0.04, nil)
 end
 
+function AudioController.PlayStalkerStep(position: Vector3, heavy: boolean)
+	playOneShot(
+		Config.Audio.Ids.StalkerChime,
+		sfxGroup,
+		if heavy then 0.42 else 0.24,
+		0.08,
+		position
+	)
+end
+
 return AudioController

@@ -4,6 +4,7 @@
 
 local process = require("@lune/process")
 local LobbyMath = require("../src/shared/LobbyMath")
+local StalkerPose = require("../src/shared/StalkerPose")
 local SurvivalMath = require("../src/shared/SurvivalMath")
 local Topology = require("../src/shared/Topology")
 local UpgradeMath = require("../src/shared/UpgradeMath")
@@ -376,6 +377,114 @@ test("dawn survival bonuses scale with night number and Sky-Beacon charges on Ni
 		"full on Victory"
 	)
 end)
+
+test("stalker state multipliers and lunge windup telegraph rules", function()
+	expect(SurvivalMath.ComputeStalkerSpeedMultiplier("Lunge") > 1.4, "lunge bursts faster")
+	expect(SurvivalMath.ComputeStalkerSpeedMultiplier("Windup") < 0.4, "windup slows to telegraph")
+	expect(SurvivalMath.ComputeStalkerSpeedMultiplier("Recoil") < 0.6, "firelight recoil slows")
+	expect(
+		SurvivalMath.ShouldStartStalkerWindup(10, 13.5, 4.0, 3.0, "Hunt"),
+		"close + off cooldown triggers windup"
+	)
+	expect(
+		not SurvivalMath.ShouldStartStalkerWindup(10, 13.5, 1.0, 3.0, "Hunt"),
+		"attack cooldown blocks windup"
+	)
+	expect(
+		not SurvivalMath.ShouldStartStalkerWindup(10, 13.5, 4.0, 3.0, "Recoil"),
+		"recoil never starts windup"
+	)
+	expect(
+		not SurvivalMath.ShouldStartStalkerWindup(0 / 0, 13.5, 4.0, 3.0, "Hunt"),
+		"NaN distance rejected"
+	)
+end)
+
+test(
+	"nutcracker 24-bone clockwork kinematics: ratchet key, jaw clack, knee lift, springs, and state blending",
+	function()
+		-- Mechanical ratchet holds steady during first half of beat then advances 45 deg per full tick
+		local t0 = StalkerPose.ComputeRatchetAngle(0.2)
+		local t1 = StalkerPose.ComputeRatchetAngle(1.2)
+		expect(t0 == 0, `expected hold at 0 during detent, got {t0}`)
+		expect(math.abs(t1 - math.pi * 0.25) < 1e-9, `expected 45 deg after 1 tick, got {t1}`)
+		expect(StalkerPose.ComputeRatchetAngle(0 / 0) == 0, "NaN ratchet rejected")
+
+		-- Real second-order damped spring settles cleanly toward target and rejects NaN dt
+		local spring: StalkerPose.SpringState = { Value = 0, Velocity = 0 }
+		for _ = 1, 60 do
+			StalkerPose.StepSpring(spring, 1.0, 0.03, 64, 10)
+		end
+		expect(
+			math.abs(spring.Value - 1.0) < 0.05,
+			`spring should converge near 1, got {spring.Value}`
+		)
+		expect(StalkerPose.StepSpring(spring, 99, 0 / 0, 64, 10) == spring.Value, "NaN dt ignored")
+
+		-- Asymmetric jaw clack stays bounded in [0, amp] and snaps shut near end of cycle
+		local peakJaw = StalkerPose.ComputeJawClack(math.pi * 1.1, math.rad(22))
+		local shutJaw = StalkerPose.ComputeJawClack(math.pi * 1.9, math.rad(22))
+		expect(peakJaw > math.rad(15), "jaw opens wide mid-cycle")
+		expect(shutJaw == 0, "jaw snaps fully shut at end of clack")
+
+		-- 2-joint leg bends knee on forward lift and locks straight when planted
+		local _, liftKnee = StalkerPose.ComputeLegAngles(0, 1, math.rad(30), math.rad(48))
+		local _, plantKnee = StalkerPose.ComputeLegAngles(0, -1, math.rad(30), math.rad(48))
+		expect(liftKnee > math.rad(40), "forward swing lifts knee")
+		expect(plantKnee == 0, "planted stance locks knee straight")
+
+		-- Clock step detects alternating boot stomps, jaw clacks, and ratchet ticks
+		local clock = StalkerPose.NewClock()
+		local sawLeft, sawRight, sawJawClack, sawKeyTick = false, false, false, false
+		for _ = 1, 80 do
+			local events = StalkerPose.StepClock(clock, "Hunt", 0.04)
+			if events.StepFoot == "Left" then
+				sawLeft = true
+			elseif events.StepFoot == "Right" then
+				sawRight = true
+			end
+			if events.JawClacked then
+				sawJawClack = true
+			end
+			if events.KeyTicked then
+				sawKeyTick = true
+			end
+		end
+		expect(sawLeft and sawRight, "stride clock must detect both Left and Right boot stomps")
+		expect(sawJawClack, "hunt clock must emit discrete JawClacked beat")
+		expect(sawKeyTick, "clock must emit discrete KeyTicked ratchet beat")
+
+		local windup = StalkerPose.ComputeTarget("Windup", clock, 0, 0)
+		local lunge = StalkerPose.ComputeTarget("Lunge", clock, 0, 0)
+		local recoil = StalkerPose.ComputeTarget("Recoil", clock, 0, 0)
+		expect(
+			windup.RightShoulderPitch > lunge.RightShoulderPitch,
+			"windup raises sabre before lunge cleave"
+		)
+		expect(
+			windup.RightWristPitch < lunge.RightWristPitch,
+			"windup cocks wrist back before lunge wrist whip"
+		)
+		expect(
+			lunge.LeftFingerCurl > windup.LeftFingerCurl,
+			"claw fingers splay in windup and clutch shut in lunge"
+		)
+		expect(
+			windup.BrowLPitch > 0 and recoil.BrowLPitch < 0,
+			"brows furrow down in windup and shoot up in firelight recoil"
+		)
+		expect(
+			windup.TrailEnabled and lunge.TrailEnabled and not recoil.TrailEnabled,
+			"trail active only on attack"
+		)
+		local mid = StalkerPose.Blend(windup, lunge, 0.05, 12)
+		expect(
+			mid.RightShoulderPitch < windup.RightShoulderPitch
+				and mid.RightShoulderPitch > lunge.RightShoulderPitch,
+			"pose blend must interpolate smoothly between states"
+		)
+	end
+)
 
 print(`\nSummary: {passed} passed, {failed} failed`)
 if failed > 0 then
