@@ -1,0 +1,228 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="12 Nights At The North Pole — Cozy-dark Christmas folklore co-op blizzard survival game">
+  <defs>
+    <linearGradient id="sky" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070D19"/>
+      <stop offset="50%" stop-color="#0D192E"/>
+      <stop offset="100%" stop-color="#0B1320"/>
+    </linearGradient>
+    <linearGradient id="aurora1" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0"/>
+      <stop offset="35%" stop-color="#10B981" stop-opacity="0.30"/>
+      <stop offset="70%" stop-color="#22D3EE" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="aurora2" x1="0%" y1="0%" x2="100%" y2="80%">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0"/>
+      <stop offset="45%" stop-color="#34D399" stop-opacity="0.22"/>
+      <stop offset="80%" stop-color="#38BDF8" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.50"/>
+      <stop offset="60%" stop-color="#F59E0B" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="hearthGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.72"/>
+      <stop offset="35%" stop-color="#F59E0B" stop-opacity="0.36"/>
+      <stop offset="75%" stop-color="#D97706" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="moonGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#E2E8F0" stop-opacity="0.95"/>
+      <stop offset="40%" stop-color="#CBD5E1" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#94A3B8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accentBar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="45%" stop-color="#22D3EE"/>
+      <stop offset="75%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#F43F5E"/>
+    </linearGradient>
+    <linearGradient id="mtnFar" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E2F4A"/>
+      <stop offset="100%" stop-color="#0F1C30"/>
+    </linearGradient>
+    <linearGradient id="mtnMid" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#16253D"/>
+      <stop offset="100%" stop-color="#0C1524"/>
+    </linearGradient>
+    <linearGradient id="snowGround" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1B2A42"/>
+      <stop offset="100%" stop-color="#0B1320"/>
+    </linearGradient>
+    <filter id="softBlur" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+    <filter id="eyeGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2.5"/>
+    </filter>
+    <clipPath id="card">
+      <rect x="0" y="0" width="1200" height="360" rx="20"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#card)">
+    <!-- Sky canvas -->
+    <rect width="1200" height="360" fill="url(#sky)"/>
+
+    <!-- Aurora borealis ribbons -->
+    <path d="M520 155 C640 40, 770 110, 920 35 C1040 -15, 1130 55, 1230 10 L1230 115 C1110 140, 990 85, 860 150 C730 215, 620 175, 520 190 Z" fill="url(#aurora1)" filter="url(#softBlur)"/>
+    <path d="M620 120 C760 20, 880 120, 1020 45 C1100 5, 1160 35, 1220 20 L1220 95 C1120 125, 1020 85, 900 135 C780 185, 690 145, 620 165 Z" fill="url(#aurora2)" filter="url(#softBlur)"/>
+
+    <!-- Moon -->
+    <circle cx="1075" cy="74" r="38" fill="url(#moonGlow)"/>
+    <circle cx="1075" cy="74" r="14" fill="#F1F5F9"/>
+
+    <!-- Stars -->
+    <g fill="#E2E8F0" opacity="0.65">
+      <circle cx="710" cy="36" r="1.3"/>
+      <circle cx="790" cy="64" r="1.0"/>
+      <circle cx="855" cy="28" r="1.5"/>
+      <circle cx="945" cy="52" r="1.1"/>
+      <circle cx="1010" cy="26" r="1.4"/>
+      <circle cx="1140" cy="48" r="1.2"/>
+      <circle cx="1165" cy="98" r="1.0"/>
+      <circle cx="640" cy="54" r="1.0"/>
+      <circle cx="520" cy="42" r="1.1"/>
+      <circle cx="380" cy="32" r="0.9"/>
+    </g>
+
+    <!-- Distant jagged mountains -->
+    <polygon points="480,310 590,155 685,250 785,115 880,235 965,128 1065,242 1145,148 1220,255 1220,360 480,360" fill="url(#mtnFar)"/>
+    <!-- Snow caps on far peaks -->
+    <polygon points="785,115 748,165 772,158 785,172 800,156 818,163" fill="#CBD5E1" opacity="0.32"/>
+    <polygon points="965,128 932,172 954,166 968,178 982,165 996,170" fill="#CBD5E1" opacity="0.30"/>
+    <polygon points="1145,148 1114,188 1134,182 1148,194 1164,180" fill="#CBD5E1" opacity="0.28"/>
+
+    <!-- Mid mountains -->
+    <polygon points="560,330 690,205 790,295 895,188 1005,290 1105,212 1220,310 1220,360 560,360" fill="url(#mtnMid)"/>
+
+    <!-- Sky-Beacon Lighthouse beam -->
+    <polygon points="922,126 1165,0 1215,0 1215,58" fill="url(#beam)"/>
+
+    <!-- North Pole Lighthouse -->
+    <g transform="translate(896, 108)">
+      <polygon points="10,165 18,32 34,32 42,165" fill="#1E293B" stroke="#334155" stroke-width="1"/>
+      <rect x="13" y="24" width="26" height="8" rx="2" fill="#334155"/>
+      <rect x="17" y="10" width="18" height="14" rx="2" fill="#FDE68A"/>
+      <polygon points="14,10 26,0 38,10" fill="#0F172A"/>
+      <rect x="24" y="64" width="4" height="14" rx="1" fill="#F59E0B" opacity="0.9"/>
+      <rect x="24" y="104" width="4" height="12" rx="1" fill="#F59E0B" opacity="0.55"/>
+    </g>
+
+    <!-- Snow ground horizon -->
+    <path d="M0 302 Q300 282 600 296 T1200 284 L1200 360 L0 360 Z" fill="url(#snowGround)"/>
+
+    <!-- Evergreen pine silhouettes (right side) -->
+    <g fill="#0E2028">
+      <polygon points="738,315 762,232 786,315"/>
+      <polygon points="745,270 762,208 779,270"/>
+      <polygon points="828,318 854,238 880,318"/>
+      <polygon points="835,274 854,215 873,274"/>
+      <polygon points="996,316 1020,242 1044,316"/>
+      <polygon points="1003,274 1020,218 1037,274"/>
+      <polygon points="1104,318 1134,224 1164,318"/>
+      <polygon points="1112,268 1134,198 1156,268"/>
+      <polygon points="1156,320 1184,244 1212,320"/>
+    </g>
+    <!-- Frosted pine highlights -->
+    <g fill="#94A3B8" opacity="0.16">
+      <polygon points="762,208 745,270 762,258"/>
+      <polygon points="854,215 835,274 854,262"/>
+      <polygon points="1020,218 1003,274 1020,262"/>
+      <polygon points="1134,198 1112,268 1134,254"/>
+    </g>
+
+    <!-- Warm Hearth Glow & Outpost Brazier -->
+    <circle cx="940" cy="296" r="118" fill="url(#hearthGlow)"/>
+    <g transform="translate(888, 240)">
+      <!-- Cabin silhouette behind hearth -->
+      <polygon points="0,42 52,14 104,42" fill="#2A1D1B" stroke="#452D27" stroke-width="1"/>
+      <rect x="10" y="42" width="84" height="36" fill="#211715"/>
+      <!-- Warm windows -->
+      <rect x="20" y="50" width="16" height="14" rx="1.5" fill="#F59E0B" opacity="0.92"/>
+      <rect x="68" y="50" width="16" height="14" rx="1.5" fill="#F59E0B" opacity="0.92"/>
+      <rect x="44" y="50" width="16" height="28" rx="1.5" fill="#171110"/>
+      <!-- Wreath -->
+      <circle cx="52" cy="40" r="6" fill="none" stroke="#10B981" stroke-width="2.5"/>
+      <circle cx="52" cy="45" r="1.8" fill="#F43F5E"/>
+    </g>
+    <!-- Foreground Brazier fire -->
+    <g transform="translate(940, 294)">
+      <ellipse cx="0" cy="22" rx="34" ry="8" fill="#F59E0B" opacity="0.22"/>
+      <path d="M-16 14 L16 14 L11 24 L-11 24 Z" fill="#1F2937"/>
+      <path d="M0 -18 C10 -4 14 4 8 14 C3 16 -3 16 -8 14 C-14 4 -10 -4 0 -18 Z" fill="#F59E0B"/>
+      <path d="M0 -8 C5 0 7 6 4 12 C1 13 -1 13 -4 12 C-7 6 -5 0 0 -8 Z" fill="#FEF08A"/>
+    </g>
+
+    <!-- Subtle Stalker Eyes peeking from the dark pines -->
+    <g transform="translate(1070, 258)">
+      <circle cx="0" cy="0" r="5" fill="#F43F5E" opacity="0.55" filter="url(#eyeGlow)"/>
+      <circle cx="11" cy="0" r="5" fill="#F43F5E" opacity="0.55" filter="url(#eyeGlow)"/>
+      <circle cx="0" cy="0" r="2.2" fill="#FDA4AF"/>
+      <circle cx="11" cy="0" r="2.2" fill="#FDA4AF"/>
+    </g>
+
+    <!-- Gentle drifting snow particles -->
+    <g fill="#F8FAFC">
+      <circle cx="660" cy="112" r="1.8" opacity="0.45"/>
+      <circle cx="725" cy="186" r="1.4" opacity="0.35"/>
+      <circle cx="812" cy="142" r="2.0" opacity="0.40"/>
+      <circle cx="890" cy="88" r="1.3" opacity="0.30"/>
+      <circle cx="980" cy="192" r="1.8" opacity="0.38"/>
+      <circle cx="1044" cy="128" r="1.5" opacity="0.35"/>
+      <circle cx="1124" cy="168" r="2.1" opacity="0.42"/>
+      <circle cx="1172" cy="222" r="1.4" opacity="0.30"/>
+      <circle cx="615" cy="238" r="1.5" opacity="0.28"/>
+      <circle cx="770" cy="272" r="1.6" opacity="0.32"/>
+      <circle cx="1028" cy="296" r="1.5" opacity="0.28"/>
+    </g>
+
+    <!-- Left-side vignette for razor-sharp typography legibility -->
+    <linearGradient id="leftFade" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#070D19" stop-opacity="0.96"/>
+      <stop offset="52%" stop-color="#070D19" stop-opacity="0.86"/>
+      <stop offset="78%" stop-color="#070D19" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#070D19" stop-opacity="0"/>
+    </linearGradient>
+    <rect width="840" height="360" fill="url(#leftFade)"/>
+
+    <!-- Top accent bar -->
+    <rect x="0" y="0" width="1200" height="4" fill="url(#accentBar)"/>
+
+    <!-- Eyebrow label -->
+    <g transform="translate(64, 78)" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="700" letter-spacing="1.6">
+      <rect x="0" y="0" width="218" height="26" rx="13" fill="#10B981" fill-opacity="0.14" stroke="#10B981" stroke-opacity="0.45"/>
+      <text x="109" y="17.5" text-anchor="middle" fill="#34D399">ROBLOX · CO-OP SURVIVAL</text>
+    </g>
+
+    <!-- Title -->
+    <text x="64" y="160" fill="#F8FAFC" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="48" font-weight="800" letter-spacing="-1.2">
+      12 Nights At
+    </text>
+    <text x="64" y="212" fill="#FDE68A" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="48" font-weight="800" letter-spacing="-1.2">
+      The North Pole
+    </text>
+
+    <!-- Subtitle -->
+    <text x="64" y="250" fill="#CBD5E1" font-family="'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="18" font-weight="400">
+      Cozy-dark Christmas folklore blizzard survival &amp; extraction.
+    </text>
+
+    <!-- Pill chips -->
+    <g transform="translate(64, 278)" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="600">
+      <rect x="0" y="0" width="118" height="28" rx="14" fill="#162238" stroke="#334155"/>
+      <text x="59" y="18.5" text-anchor="middle" fill="#F59E0B">1–6 PLAYERS</text>
+
+      <rect x="130" y="0" width="124" height="28" rx="14" fill="#162238" stroke="#334155"/>
+      <text x="192" y="18.5" text-anchor="middle" fill="#38BDF8">STRICT LUAU</text>
+
+      <rect x="266" y="0" width="116" height="28" rx="14" fill="#162238" stroke="#334155"/>
+      <text x="324" y="18.5" text-anchor="middle" fill="#34D399">NIGHTS 1–12</text>
+    </g>
+
+    <!-- Inner hairline border -->
+    <rect x="1" y="1" width="1198" height="358" rx="19" fill="none" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="2"/>
+  </g>
+</svg>
